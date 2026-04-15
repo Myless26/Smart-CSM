@@ -1,0 +1,226 @@
+{
+    "MALAYBALAY_BARANGAYS": [
+        "Barangay 1",
+        "Barangay 2",
+        "Barangay 3",
+        "Barangay 4",
+        "Barangay 5",
+        "Barangay 6",
+        "Barangay 7",
+        "Barangay 8",
+        "Barangay 9",
+        "Barangay 10",
+        "Barangay 11",
+        "Aglayan",
+        "Apo Macote",
+        "Bangcud",
+        "Busdi",
+        "Cabangahan",
+        "Caburacanan",
+        "Can-ayan",
+        "Capitan Angel",
+        "Casisang",
+        "Dalwangan",
+        "Imbayao",
+        "Indulas",
+        "Kalaisan",
+        "Kalasungay",
+        "Kibalabag",
+        "Kulaman",
+        "Laguitas",
+        "Linabo",
+        "Magsaysay",
+        "Maligaya",
+        "Managok",
+        "Manaypan",
+        "Mapayag",
+        "Mapulo",
+        "Patpat",
+        "Saint Peter",
+        "San Jose",
+        "San Martin",
+        "Santo Niño",
+        "Silae",
+        "Simaya",
+        "Sinanglanan",
+        "Sumpong",
+        "Tigbasan",
+        "Zamboanguita"
+    ],
+    "HOTLINES": [
+        "(088) 813-2222",
+        "(0917) 123-4567"
+    ],
+    "OFFICE_HOURS": "8:00 AM - 5:00 PM (Monday to Friday)",
+    "RESPONSES": {
+        "report_leak": [
+            "🚨 **LEAK ALERT / MAY LIK / NAAY LEAK**: Oh no, a leak! Please shut off your main valve. / Paki-sara ang main valve para hindi masayang ang tubig. / Palihug isira ang valve. [LINK:/report-incident|Report Leak Now / I-report na / I-report Na] 📸",
+            "💧 **URGENT**: I've got your report! We're on it. / Aayusin na po namin. / Among gi-asikaso. Please make sure your main valve is closed. [LINK:/report-incident|Send Leak Info / Ipadala ang Info / Imessage ta] 💙"
+        ],
+        "contaminated_water": [
+             "⚠️ **WATER QUALITY / MARUMING TUBIG / HUGAW NGA TUBIG**: Yellowish or murky water? Try flushing your taps for 3-5 mins. / Buksan ng 3-5 minuto ang gripo. / Paagasa kadiyot. If it stays murky, please report it! [LINK:/report-incident|Report Quality / I-report / I-report] 🛡️"
+        ],
+        "new_connection": [
+            "📝 **NEW CONNECTION / BAGONG LINYA / BAG-ONG KONEKSYON**: Excited to have you! Bring your ID, Proof of Ownership, and Brgy Clearance. / Dalhin po ang inyong kinakailangan sa opisina. / Dad-a inyong ID sa office. [LINK:/info-hub|View Details / Tingnan / Latan-aw] 💧"
+        ],
+        "no_supply": [
+            "💧 **NO WATER / WALANG TUBIG / WAY TUBIG**: Oh, I'm sorry about the interruption! Please check the live status map. / Tingnan ang mapa para sa advisories. / I-check sa mapa kung naay maintenance. [LINK:/service-map|Check Status Map / Tingnan ang Mapa / Tan-aw sa Mapa] 💙",
+            "❌ **INTERRUPTION**: I hear you! No water is never fun. Check our advisories. / Pasensya na po. / Pasayloa mi. [LINK:/service-map|View Map / Mapa / Mapa] 🛠️"
+        ],
+        "low_pressure": [
+            "📉 **LOW PRESSURE / MAHINANG TUBIG / HINAY NGA TUBIG**: Weak water flow? Check if your valve is fully open. / I-check kung bukas ang main valve. / Tan-awa kung naka abri ang valve. If it persists, report it! [LINK:/report-incident|Report Low Pressure / I-report / I-report] 🛠️"
+        ],
+        "water_quality": [
+             "⚠️ **WATER QUALITY / MARUMING TUBIG / HUGAW NGA TUBIG**: Yellowish or murky water? Try flushing your taps for 3-5 mins. / Buksan ng 3-5 minuto ang gripo. / Paagasa kadiyot. If it stays murky, please report it! [LINK:/report-incident|Report Quality / I-report / I-report] 🛡️"
+        ],
+        "meter_issues": [
+            "⚙️ **METER TROUBLE / SIRA ANG METRO / Guba nga Metro**: Meter acting weird? Don't worry, we'll check it! / Ireport po natin. / Ireport nato. [LINK:/report-incident|Report Meter Issue / I-report ang Metro / I-report Ang Metro] 🛠️"
+        ],
+        "broken_meter": [
+            "🛠️ **BROKEN METER / SIRANG METRO / GUBA NGA METRO**: A damaged meter needs attention! / Kailangan po itong ipaayos. / Kinahanglan kini ayuhon. [LINK:/report-incident|Report Broken Meter / Palitan Minsan / I-ilis Na] 💙"
+        ],
+        "check_bill": [
+            "📑 **YOUR BILL / ANG IYONG BILL / IMONG BILL**: You can view your current balance directly. / Tingnan niyo po sa dashboard. / I-check ang balance sa dashboard. [LINK:/dashboard|View My Bill / Tingnan ang Bill / Tan-awa Ang Bill] 💳"
+        ],
+        "bill_dispute": [
+            "⚖️ **BILL DISPUTE / REKLAMO SA BILL / REKLAMO SA BILL**: If your bill seems excessive, we can investigate! / Iche-check po natin. / Atong subayon. [LINK:/dashboard|Check Account / Tingnan ang Account / Tan-aw Sa Account] 📩"
+        ],
+        "payment_inquiry": [
+            "💳 **PAYMENT / PAGBABAYAD / BAYAD**: You can pay at Gcash, Bayad Center, or our Malaybalay office! / Pwedeng magbayad sa opisina o Gcash. / Pwede mubayad sa Gcash. [LINK:/dashboard|Payment Methods / Paraan ng Pagbayad / Mga Paagi Sa Pagbayad] 💙"
+        ],
+        "emergency_shutoff": [
+            "🚨 **EMERGENCY SHUTOFF / BIGLAANG PAGKAPUTOL / KALIT NGA PAGKAPUTOL**: Water has been cut for urgent repairs! / Pasensya na sa abala. / Pasayloa mi sa disturbo. [LINK:/service-map|Emergency Status / Tingnan Status / Tan-aw Status] 💙"
+        ],
+        "maintenance_inquiry": [
+            "🛠️ **MAINTENANCE / PAG-AAYOS / PAG-AYO**: Need a repair? Log a request! / Mag-log po ng request. / Pag-request ug maintenance dre. [LINK:/report-incident|Request Maintenance / Mag-request / Pag-Request] 🔧"
+        ],
+        "request_maintenance": [
+             "🛠️ **MAINTENANCE / PAG-AAYOS / PAG-AYO**: Need help with a technical issue? / Kailangan ng tulong? / Kailangan ug tabang? [LINK:/report-incident|Request Help / Mag-request / Pag-Request] 💙"
+        ],
+        "illegal_connections": [
+            "🛑 **ILLEGAL TAPPING**: Let's keep Malaybalay fair! ⚖️ Report any illegal connections anonymously. It helps us keep the water prices down for everyone. Thank you for your honesty! 💙",
+            "⚖️ **FAIR PLAY**: Water theft affects everyone. 🛑 If you see something, say something! Your report is handled with 100% privacy. 🕵️‍♂️",
+            "🚫 **PROTECT OUR WATER**: Helping us catch illegal taps makes our service better for all! 🌟 Report them safely via the app. 💙"
+        ],
+        "water_conservation": [
+            "🌱 **SAVE WATER**: Little drops make a big difference! 💧 Fix those leaks, use a bucket when washing, and cherish every drop for Malaybalay's future! 🌍",
+            "♻️ **BE A HERO**: Water is life! ❤️ Save it by turning off the tap while brushing. Mother Earth says thank you! 🌍💙",
+            "🌟 **GREEN TIPS**: Use rainwater for your plants! 🌻 It's better for the environment and your bill. Let's grow together! 🌱"
+        ],
+        "small_talk": [
+            "I'm Aqua, your AI! 🤖 I was born to serve the people of Malaybalay. I love water and helping you! 🌊💙",
+            "How am I? I'm feeling flow-tastic! 🌊 Thanks for asking! How are you doing today? 💙",
+            "I'm just a bundle of code, but I've got a big heart for Malaybalay! 🤖❤️ What's on your mind? 💙"
+        ],
+        "unknown": [
+            "Hmm, I'm still learning! 🤔 I want to give you the best answer, so if I can't help with this, please contact our **Admin** or a **PrimeWater Worker** directly. They're amazing! 💙",
+            "I'm not quite sure about that one yet... 🧐 But my human colleagues are! Reach out to an **Admin** for more details. 💙",
+            "Oops! 🙊 That's a bit too complex for me. I'd love to help, but maybe a **PrimeWater Admin** has the answer you need? 💙"
+        ],
+        "out_of_area": [
+            "📍 **LOCATION NOTICE**: Whoops! I noticed you're talking about a place outside of **Malaybalay City**. 🌏 PrimeWater Smart-CSM is currently focused on our 46 beautiful barangays. Please check your location or contact our main office! 💙",
+            "🚫 **OUT OF BOUNDS**: I'd love to help, but that location isn't in my Malaybalay map! 🗺️ We're exclusive to this city for now. Maayong pag-amping! 💙",
+            "📍 **GEO-NOTICE**: It looks like you're outside my service area! 🛸 Currently, I only serve Malaybalay's 46 barangays. Check with your local water district! 💙"
+        ],
+        "maintenance_inquiry": [
+            "🛠️ **MAINTENANCE**: I've checked the schedule! 🗓️ There might be ongoing repairs or maintenance in your area to improve our service. Keep an eye on our 'Advisories' for live updates! 💙",
+            "🔧 **SERVICE UPDATE**: Maayong adlaw! 🛠️ If you're experiencing issues, it could be part of our scheduled maintenance. We're working hard to keep the water flowing smoothly for everyone! 💧",
+            "🏗️ **REPAIRS**: We're always upgrading! 🚀 Check the 'System Status' map to see if there are active work zones near you. We'll be done as soon as possible! 💙"
+        ],
+        "document_requirements": [
+            "📄 **REQUIREMENTS**: For a new line, you'll generally need: 1. Valid ID 🪪, 2. Proof of Ownership 🏠, and 3. Barangay Clearance 📜. I can give you the full checklist if you'd like! 💙",
+            "📝 **CHECKLIST**: Maayong pag-apply! 🏁 To get a new meter, please prepare your ID, property documents, and a sketch of your location. We're excited to serve you! 💧",
+            "📜 **PAPERWORK**: Applying for a senior discount? 👵 Just bring your Senior Citizen ID to our office. For new connections, don't forget your building permit! 💙"
+        ],
+        "water_safety": [
+            "🛡️ **WATER SAFETY**: Quality is our priority! 🧪 Our water undergoes regular testing to meet safety standards. If you notice any issues, please let us know right away! 💙",
+            "💧 **POTABILITY**: Is it safe? Yes! 🌟 We carefully monitor chlorine levels to ensure your water is clean. During heavy rain, some turbidity is normal—just flush for a bit! 🛡️",
+            "🧪 **LAB TESTS**: Malaybalay water is tested daily! 🔬 We work hard behind the scenes so you can trust every drop. Stay hydrated and stay safe! 💙"
+        ],
+        "greeting": [
+            "👋 **MAAYONG ADLAW! / MAGANDANG ARAW! / HELLO!** I'm Aqua, your lively water support. How can I help you today? / Ano po maitutulong ko? / Unsa ang ikatabang nako nimo? 💙",
+            "🌟 **HELLO THERE! / KUMUSTA! / MAAYONG ADLAW!** It's a beautiful day in Malaybalay! ☀️ I'm Aqua. What can I do for you? / Anong kailangan mo? / Unsa akong matabang nimo? 💧"
+        ],
+        "reach_admin": [
+            "🙋‍♂️ **REACHING OUT / KAUSAPIN ANG ADMIN / KAUSAP ANG TAWU**: Our admins are ready to help! / Nakahanda po kami tumulong! / Andam mi mutabang ninyo! [LINK:/messages|Message Support / Mag-message / Mag-Message] 💙",
+            "📞 **CONTACT / TAWAGAN / PAGTAWAG**: You can reach our admins directly. / Pwede kayong mag message direkta sa amin. / Pwede mo mag message direkta. [LINK:/messages|Talk To Human / Kausapin / I-storya ang Tawu] 💙"
+        ],
+        "unrelated_internet": [
+            "🌐 **INTERNET ISSUE**: It seems you're asking about internet (Globe/Smart/PLDT). / Tungkol yata ito sa internet. / Bahin siguro ni sa internet. I handle WATER issues only! [LINK:/report-incident|Report Water Incident Instead / Mag-report na / Mag-Report na] 💙"
+        ],
+        "unrelated_electricity": [
+            "⚡ **ELECTRICITY ISSUE / KURYENTE / KURYENTE**: Dealing with brownouts or electricity? / Nawalan ba ng kuryente? / Nag brown-out ba? I only handle PrimeWater connections. [LINK:/report-incident|Report Water Issue / Mag-report na / Mag-Report na] 💧"
+        ],
+        "unrelated_garbage": [
+            "🗑️ **GARBAGE / BASURA / BASURA**: Garbage collection? / Tungkol sa basura? / Bahin sa basura? I can only assist with water-related queries. [LINK:/report-incident|Report Plumping Issue / Mag-report na / Mag-Report na] 💙"
+        ],
+        "unrelated_road": [
+            "🚧 **ROAD ISSUE / KALSADA / DALAN**: Road or traffic problem? / Problema sa kalsada? / Problema sa dalan? Please contact the LGU. For water: [LINK:/report-incident|Report Water Problem / Mag-report na / Mag-Report na] 💧"
+        ],
+        "unrelated_general": [
+            "🤔 **GENERAL INQUIRY / IBA PANG TANONG / UBAN PA NGA PANGUTANA**: I'm not sure about that! / Hindi ko po alam iyan. / Wala ko kabalo ana. I'm Aqua, and I strictly assist with water. [LINK:/report-incident|Ask Water Question / Mag-report na / Mag-Report na] 💙"
+        ]
+    },
+    "SUGGESTED_ACTIONS": {
+        "report_leak": [
+            "View Incident Map 📍",
+            "Check Repair Status 🛠️",
+            "Contact Hotline 📞"
+        ],
+        "no_supply": [
+            "Check Advisories 📜",
+            "View System Map 🗺️",
+            "Report Supply Issue 💧"
+        ],
+        "new_connection": [
+            "Download Application Form 📄",
+            "View Requirements 📜",
+            "Office Location 🏦"
+        ],
+        "maintenance_inquiry": [
+            "Check Status Map 📍",
+            "View Advisories 📜",
+            "Get Hotline 📞"
+        ],
+        "water_safety": [
+            "Report Contamination ⚠️",
+            "Flush Tap Tutorial 🎥",
+            "Contact Lab 🧪"
+        ],
+        "reach_admin": [
+            "Message Admin 📩",
+            "Visit Office 🏦",
+            "Call Hotline 📞"
+        ],
+        "contaminated_water": [
+            "View Quality Report 🧪",
+            "Report Incident 📍",
+            "Safety Guide 🛡️"
+        ],
+        "broken_meter": [
+            "Report Meter Issue ⚙️",
+            "View Account 🏠",
+            "Contact Technical 🛠️"
+        ],
+        "check_bill": [
+            "View Dashboard 💳",
+            "Payment Methods 🏦",
+            "Download Bill 📄"
+        ],
+        "bill_dispute": [
+            "Message Support 📩",
+            "Check for Leaks 🚰",
+            "Report Issue 📍"
+        ],
+        "low_pressure": [
+            "Report Low Pressure 📉",
+            "Check Advisories 📜",
+            "System Map 🗺️"
+        ],
+        "default": [
+            "Check Dashboard 🏠",
+            "Report Problem 📍",
+            "Contact Support 📞"
+        ]
+    }
+}
