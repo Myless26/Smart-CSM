@@ -50,3 +50,7 @@ coverage.xml
 *.njsproj
 *.sln
 *.sw?
+*.joblib
+
+# Temporary scratch files
+scratch/

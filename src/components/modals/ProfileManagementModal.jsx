@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Send, Camera, LogOut } from 'lucide-react';
 import { updateUserProfile, sendPasswordResetEmail, logoutUser } from '../../utils/auth';
 import { supabase } from '../../utils/supabaseClient';
+import { useNavigate } from 'react-router-dom';
 
 export default function ProfileManagementModal({ isOpen, onClose, user, onUpdate }) {
+    const navigate = useNavigate();
     const [profileForm, setProfileForm] = useState({ full_name: '', avatar_url: '', phone: '' });
     const [passwordResetLoading, setPasswordResetLoading] = useState(false);
     const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -71,18 +74,23 @@ export default function ProfileManagementModal({ isOpen, onClose, user, onUpdate
 
     const handleLogout = async () => {
         setIsLoggingOut(true);
-        let progress = 0;
-        const interval = setInterval(() => {
-            progress += 10;
-            if (progress <= 100) setLogoutProgress(progress);
-            if (progress >= 100) clearInterval(interval);
-        }, 50);
-
-        // Redirect after a short delay for the progress bar
-        setTimeout(() => {
-            logoutUser();
-            window.location.href = '/login';
-        }, 1000);
+        setLogoutProgress(0);
+        
+        // Smoothly increment progress to 100 over 3 seconds
+        const startTime = Date.now();
+        const duration = 3000;
+        
+        const interval = setInterval(async () => {
+            const elapsed = Date.now() - startTime;
+            const progress = Math.min(Math.floor((elapsed / duration) * 100), 100);
+            setLogoutProgress(progress);
+            
+            if (elapsed >= duration) {
+                clearInterval(interval);
+                await logoutUser(); // Clear session only when progress is done
+                window.location.href = '/login';
+            }
+        }, 30);
     };
 
     const handleAvatarUpload = async (e) => {
@@ -116,7 +124,7 @@ export default function ProfileManagementModal({ isOpen, onClose, user, onUpdate
 
     if (!isOpen) return null;
 
-    return (
+    return createPortal(
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in overflow-hidden">
             <div className="bg-white rounded-[32px] p-8 max-w-md w-full max-h-[90vh] shadow-2xl animate-scale-up relative border border-slate-100 flex flex-col">
                 {/* Critical Navigation: Close Button */}
@@ -242,6 +250,17 @@ export default function ProfileManagementModal({ isOpen, onClose, user, onUpdate
                                 <><Send size={18} /> Reset Password</>
                             )}
                         </button>
+                        
+                        {/* New Settings Button */}
+                        <button 
+                            onClick={() => {
+                                onClose();
+                                navigate(user?.role === 'admin' ? '/admin/settings' : '/settings');
+                            }}
+                            className="w-full py-4 rounded-xl bg-slate-900 text-white font-black uppercase tracking-widest hover:bg-black transition-all flex items-center justify-center shadow-lg shadow-slate-900/20"
+                        >
+                            Appearance & Preferences
+                        </button>
 
                         <div className="pt-4 border-t border-slate-100 flex flex-col gap-3">
                             <button
@@ -276,6 +295,7 @@ export default function ProfileManagementModal({ isOpen, onClose, user, onUpdate
                     </div>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 }

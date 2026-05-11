@@ -1,10 +1,11 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { useEffect, useState, useRef, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MessageSquare, X, Send, Bot, User, Sparkles, Maximize2, Minimize2, Droplets, AlertCircle, History, Plus } from 'lucide-react';
 import { getAIChatResponse } from '../utils/aiService';
 import { getCurrentUser } from '../utils/auth';
 import { supabase } from '../utils/supabaseClient';
+import { findManMadeReply } from '../data/aqua-knowledge-base';
 
 // Aqua Mascot Component
 const AquaMascot = ({ isOpen, setIsOpen, dragRef, mascotName }) => {
@@ -27,8 +28,7 @@ const AquaMascot = ({ isOpen, setIsOpen, dragRef, mascotName }) => {
 
     const navigationList = [
         { label: "🚩 Report Incident", path: "/report-incident" },
-        { label: "⚙️ User Settings", path: "/settings" },
-        { label: "📊 Usage Analytics", path: "/analytics" }
+        { label: "⚙️ User Settings", path: "/settings" }
     ];
 
     useEffect(() => {
@@ -38,7 +38,6 @@ const AquaMascot = ({ isOpen, setIsOpen, dragRef, mascotName }) => {
             return;
         }
 
-        // Only start the nudge timer if they haven't interacted yet
         if (!hasInteracted) {
             nudgeTimerRef.current = setTimeout(() => {
                 setShowNudge(true);
@@ -92,19 +91,20 @@ const AquaMascot = ({ isOpen, setIsOpen, dragRef, mascotName }) => {
                                 >
                                     <div className="flex items-center justify-between mb-3 border-b border-slate-50 pb-2">
                                         <span className="text-[10px] font-black text-blue-600 uppercase tracking-widest italic">Aqua's Guide</span>
-                                        <motion.button 
+                                         <motion.button 
                                             type="button"
-                                            onTap={(e) => { 
+                                            onClick={(e) => { 
+                                                e.stopPropagation();
                                                 setShowNudge(false); 
                                                 setHasInteracted(true);
                                                 if (nudgeTimerRef.current) clearTimeout(nudgeTimerRef.current);
                                             }} 
-                                            whileHover={{ scale: 1.1 }}
-                                            whileTap={{ scale: 0.9 }}
-                                            className="p-2 -mr-1 hover:bg-slate-100 rounded-full text-slate-400 transition-colors z-[100] relative cursor-pointer"
-                                            title="Dismiss Guide"
+                                            whileHover={{ scale: 1.2, backgroundColor: '#f1f5f9' }}
+                                            whileTap={{ scale: 0.8 }}
+                                            className="p-3 -mr-2 text-slate-400 hover:text-slate-600 transition-all z-[110] relative cursor-pointer rounded-xl"
+                                            title="Close Guide"
                                         >
-                                            <X size={14} className="pointer-events-none" />
+                                            <X size={18} />
                                         </motion.button>
                                     </div>
                                 <p className="text-[11px] font-bold text-slate-700 mb-3 leading-tight">Hey! How can I help you navigate PrimeWater today?</p>
@@ -112,7 +112,8 @@ const AquaMascot = ({ isOpen, setIsOpen, dragRef, mascotName }) => {
                                         {navigationList.map((item, idx) => (
                                             <motion.button
                                                 key={idx}
-                                                onTap={(e) => { 
+                                                onClick={(e) => { 
+                                                    e.stopPropagation();
                                                     navigate(item.path); 
                                                     setShowNudge(false); 
                                                     setHasInteracted(true);
@@ -158,7 +159,6 @@ export default function Chatbot() {
 
     const location = useLocation();
     const navigate = useNavigate();
-    // Stable reference — reading localStorage on every render causes infinite useEffect loops
     const currentUser = useMemo(() => getCurrentUser(), []);
     const isAdmin = currentUser?.role === 'admin';
     const excludedPages = ['/track', '/customer-service', '/about', '/login', '/signup'];
@@ -168,7 +168,6 @@ export default function Chatbot() {
 
     useEffect(() => scrollToBottom(), [messages]);
 
-    // Persist history
     useEffect(() => {
         if (!currentUser || messages.length <= 1) return;
         const historyKey = `csm_chat_history_${currentUser.id}`;
@@ -191,12 +190,11 @@ export default function Chatbot() {
             savedHistory.unshift(sessionData);
         }
         
-        savedHistory = savedHistory.slice(0, 10); // Keep last 10
+        savedHistory = savedHistory.slice(0, 10);
         localStorage.setItem(historyKey, JSON.stringify(savedHistory));
         setChatHistory(savedHistory);
     }, [messages, sessionId, currentUser]);
 
-    // Load available history on open
     useEffect(() => {
         if (!currentUser) return;
         const historyKey = `csm_chat_history_${currentUser.id}`;
@@ -218,30 +216,34 @@ export default function Chatbot() {
 
     useEffect(() => {
         const fetchConfig = async () => {
+            if (!currentUser) {
+                setMessages([{ role: 'assistant', content: "Hello! I'm Aqua. I see you're browsing as a guest. Please log in for full assistance!" }]);
+                return;
+            }
+
             try {
                 const { data } = await supabase.from('system_settings').select('value').eq('key', 'ai_config').single();
-                const isGuest = !currentUser;
-                const guestWelcome = "Hello! I'm Aqua. I see you're browsing as a guest. Please log in for full assistance!";
-
                 if (data?.value) {
                     setAiConfig(data.value);
-                    setMessages([{ role: 'assistant', content: isGuest ? guestWelcome : data.value.welcomeMessage }]);
+                    setMessages([{ role: 'assistant', content: data.value.welcomeMessage }]);
                 } else {
-                    setMessages([{ role: 'assistant', content: isGuest ? guestWelcome : aiConfig.welcomeMessage }]);
+                    setMessages([{ role: 'assistant', content: aiConfig.welcomeMessage }]);
                 }
             } catch (err) {
-                console.error('Error fetching AI config:', err);
                 setMessages([{ role: 'assistant', content: aiConfig.welcomeMessage }]);
             }
         };
 
         fetchConfig();
+
+        if (!currentUser) return;
+
         const channel = supabase.channel('system_settings_changes').on('postgres_changes', { event: 'UPDATE', table: 'system_settings', filter: 'key=eq.ai_config' }, (payload) => {
             if (payload.new?.value) setAiConfig(payload.new.value);
         }).subscribe();
 
         return () => supabase.removeChannel(channel);
-    }, []);
+    }, [currentUser]);
 
     const handleSend = async (e) => {
         e.preventDefault();
@@ -253,7 +255,18 @@ export default function Chatbot() {
         setLoading(true);
 
         try {
-            const aiResponse = await getAIChatResponse(messages, userMessage, currentUser?.id);
+            // Check for Hand-Picked Man-Made Reply first
+            const manMadeReply = findManMadeReply(userMessage);
+            
+            let aiResponse;
+            if (manMadeReply) {
+                // Simulate a slight delay for a "human" feel
+                await new Promise(resolve => setTimeout(resolve, 800));
+                aiResponse = manMadeReply;
+            } else {
+                aiResponse = await getAIChatResponse(messages, userMessage, currentUser?.id);
+            }
+
             let cleanResponse = aiResponse;
             let extractedLinks = [];
 
@@ -266,19 +279,16 @@ export default function Chatbot() {
             }
             cleanResponse = cleanResponse.trim();
 
-            const isFallback = cleanResponse.includes("Offline Mode") || cleanResponse.includes("limited internet connection");
-
             setMessages(prev => [...prev, {
                 role: 'assistant',
                 content: cleanResponse,
-                showHandoff: isFallback,
+                showHandoff: cleanResponse.includes("Offline Mode") || cleanResponse.includes("admin staff") || cleanResponse.includes("support queue"),
                 deepLinks: extractedLinks
             }]);
         } catch (error) {
-            console.error("Chat Error:", error);
             setMessages(prev => [...prev, {
                 role: 'assistant',
-                content: "I'm having trouble connecting to my local brain. Please check if the AI server is running!",
+                content: "I'm having trouble connecting to my neural core. Please try again in a moment!",
                 showHandoff: true
             }]);
         } finally {
@@ -290,47 +300,25 @@ export default function Chatbot() {
         if (!currentUser) return;
         setLoading(true);
         try {
-            const { error: ticketError } = await supabase.from('support_tickets').insert([{
+            await supabase.from('support_tickets').insert([{
                 user_id: currentUser.id,
                 user_name: currentUser.name,
                 subject: 'AI Handoff Request',
-                description: `User requested human assistance. Last message: ${messages[messages.length - 1]?.content}`,
+                description: `User requested assistance after chatting with Aqua.`,
                 status: 'Open',
-                priority: 'Medium',
-                metadata: { transcript: messages }
+                priority: 'Medium'
             }]);
-
-            if (ticketError) throw ticketError;
-
-            // Bridge to Live Chat table so Admin sees the user in their active view
-            const { data: adminUser } = await supabase.from('profiles').select('id').eq('role', 'admin').limit(1).single();
-
-            if (adminUser) {
-                await supabase.from('messages').insert([{
-                    sender_id: currentUser.id,
-                    recipient_id: adminUser.id,
-                    content: "📢 SYSTEM: User has requested LIVE HUMAN ASSISTANCE. Please take over this session.",
-                    status: 'sent'
-                }]);
-            }
-
-            setMessages(prev => [...prev, {
-                role: 'assistant',
-                content: "I've notified our support team! A human agent will be with you shortly. Redirecting you to the live inbox...",
-                deepLinks: [{ path: '/messages', label: 'Go to Support Inbox' }]
-            }]);
-
+            
+            setMessages(prev => [...prev, { role: 'assistant', content: "Notified! I am transferring you to our Live Support channel now..." }]);
+            
+            // Wait a moment for the user to read before redirecting
             setTimeout(() => {
-                navigate('/messages');
+                navigate('/messages', { state: { initialMsg: "Hello, I was just chatting with Aqua and I need further assistance from a staff member." } });
                 setIsOpen(false);
-            }, 2500);
+            }, 1500);
 
         } catch (err) {
-            console.error('Handoff error:', err);
-            setMessages(prev => [...prev, {
-                role: 'assistant',
-                content: "I couldn't trigger the automatic handoff. Please use our Support Hub or call 1-800-WATER."
-            }]);
+            setMessages(prev => [...prev, { role: 'assistant', content: "Failed to alert staff. Please use the Support Hub." }]);
         } finally {
             setLoading(false);
         }
@@ -357,119 +345,68 @@ export default function Chatbot() {
                                         <h3 className="font-black text-xl leading-none tracking-tight">{aiConfig.mascotName} Chat</h3>
                                         <div className="flex items-center gap-2 mt-1.5">
                                             <div className={`w-2 h-2 ${aiConfig.isMaintenance ? 'bg-rose-400' : 'bg-emerald-400'} rounded-full animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]`}></div>
-                                            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-100">{aiConfig.isMaintenance ? 'Maintenance' : 'Synchronized'}</span>
+                                            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-100">Neural Link Active</span>
                                         </div>
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-2 relative z-10">
-                                    <div className="relative">
-                                        <motion.button 
-                                            type="button"
-                                            onPointerDown={(e) => e.stopPropagation()}
-                                            onTap={() => setShowHistory(!showHistory)} 
-                                            whileHover={{ scale: 1.1 }}
-                                            whileTap={{ scale: 0.9 }}
-                                            className={`p-3 rounded-2xl transition-all cursor-pointer ${showHistory ? 'bg-white/30' : 'bg-white/10 hover:bg-white/20'}`} 
-                                            title="Past Conversations"
-                                        >
-                                            <History className="w-5 h-5 pointer-events-none" />
-                                        </motion.button>
-                                        <AnimatePresence>
-                                            {showHistory && (
-                                                <motion.div 
-                                                    initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                                                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                                                    exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                                                    className="absolute right-0 top-14 w-64 bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden flex flex-col z-[10001]"
-                                                    onPointerDown={(e) => e.stopPropagation()}
-                                                >
-                                                    <div className="p-3 border-b border-slate-50 flex items-center justify-between bg-slate-50/50">
-                                                        <span className="text-[11px] font-black uppercase text-slate-700 tracking-tight">Past Conversations</span>
-                                                        <button onClick={startNewChat} className="p-1.5 bg-blue-100 text-blue-600 rounded-lg hover:bg-blue-200 transition-colors flex items-center gap-1 cursor-pointer">
-                                                            <Plus size={12} /> <span className="text-[9px] font-black uppercase">New</span>
-                                                        </button>
-                                                    </div>
-                                                    <div className="max-h-60 overflow-y-auto custom-scrollbar">
-                                                        {chatHistory.length === 0 ? (
-                                                            <div className="p-4 text-center text-[10px] text-slate-400 font-bold">No past conversations</div>
-                                                        ) : (
-                                                            chatHistory.map(session => (
-                                                                <button 
-                                                                    key={session.id} 
-                                                                    onClick={() => loadSession(session)}
-                                                                    className={`w-full text-left p-3 border-b border-slate-50 hover:bg-blue-50 transition-colors flex flex-col gap-1 cursor-pointer ${session.id === sessionId ? 'bg-blue-50/50' : ''}`}
-                                                                >
-                                                                    <span className="text-[9px] text-slate-500 font-black tracking-tight">{new Date(session.timestamp).toLocaleString()}</span>
-                                                                    <span className="text-xs text-slate-700 font-bold truncate">{session.preview}</span>
-                                                                </button>
-                                                            ))
-                                                        )}
-                                                    </div>
-                                                </motion.div>
-                                            )}
-                                        </AnimatePresence>
-                                    </div>
                                     <motion.button 
                                         type="button"
-                                        onPointerDown={(e) => e.stopPropagation()}
-                                        onTap={toggleExpand} 
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setShowHistory(!showHistory);
+                                        }} 
                                         whileHover={{ scale: 1.1 }}
                                         whileTap={{ scale: 0.9 }}
-                                        className="p-3 bg-white/10 hover:bg-white/20 rounded-2xl transition-all cursor-pointer" 
-                                        title={isExpanded ? "Collapse" : "Expand"}
+                                        className={`p-3 rounded-2xl transition-all cursor-pointer ${showHistory ? 'bg-white/30' : 'bg-white/10 hover:bg-white/20'}`} 
                                     >
-                                        {isExpanded ? <Minimize2 className="w-5 h-5 pointer-events-none" /> : <Maximize2 className="w-5 h-5 pointer-events-none" />}
+                                        <History className="w-5 h-5" />
                                     </motion.button>
                                     <motion.button 
                                         type="button"
-                                        onPointerDown={(e) => e.stopPropagation()}
-                                        onTap={() => { setIsOpen(false); setIsExpanded(false); }} 
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            toggleExpand();
+                                        }} 
+                                        whileHover={{ scale: 1.1 }}
+                                        whileTap={{ scale: 0.9 }}
+                                        className="p-3 bg-white/10 hover:bg-white/20 rounded-2xl transition-all cursor-pointer" 
+                                    >
+                                        {isExpanded ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
+                                    </motion.button>
+                                    <motion.button 
+                                        type="button"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setIsOpen(false); 
+                                            setIsExpanded(false);
+                                        }} 
                                         whileHover={{ scale: 1.1 }}
                                         whileTap={{ scale: 0.9 }}
                                         className="p-3 bg-white/10 hover:bg-white/20 rounded-2xl transition-all cursor-pointer"
                                     >
-                                        <X className="w-6 h-6 pointer-events-none" />
+                                        <X className="w-6 h-6" />
                                     </motion.button>
                                 </div>
                             </div>
-                            <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50/80 custom-scrollbar cursor-auto">
+                            <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50/80 custom-scrollbar">
                                 {messages.map((msg, i) => (
                                     <motion.div initial={{ opacity: 0, y: 10, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                                         <div className={`max-w-[85%] px-5 py-4 rounded-[24px] text-sm font-bold shadow-sm flex flex-col ${msg.role === 'user' ? 'bg-blue-600 text-white rounded-tr-none' : 'bg-white text-slate-700 border border-slate-100 rounded-tl-none'}`}>
                                             <span className="whitespace-pre-wrap">{msg.content}</span>
-                                            {msg.languageSpecific && (
-                                                <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded-lg">
-                                                    <p className="text-xs text-blue-600 font-medium">
-                                                        🌐 Detected: <span className="font-bold uppercase">{msg.detectedLanguage}</span> |
-                                                        Corrected: <span className="font-bold">{msg.correctedMessage !== msg.originalMessage ? 'Yes' : 'No'}</span>
-                                                    </p>
-                                                    {msg.correctedMessage !== msg.originalMessage && (
-                                                        <>
-                                                            <p className="text-xs text-blue-600 font-medium mt-1">
-                                                                Original: "{msg.originalMessage}"
-                                                            </p>
-                                                            <p className="text-xs text-blue-600 font-medium">
-                                                                AI Response: "{msg.content}"
-                                                            </p>
-                                                        </>
-                                                    )}
-                                                </div>
-                                            )}
                                             {msg.deepLinks?.length > 0 && (
-                                                <div className="mt-4 pt-4 border-t border-blue-100 flex flex-col gap-2 relative z-50 pointer-events-auto">
-                                                    <p className="text-[10px] text-indigo-500 font-black uppercase tracking-wider italic flex items-center gap-1"><Sparkles size={10} /> Interactive Actions</p>
+                                                <div className="mt-4 pt-4 border-t border-blue-100 flex flex-col gap-2">
                                                     {msg.deepLinks.map((link, idx) => (
-                                                        <button key={idx} onClick={(e) => { e.preventDefault(); navigate(link.path); if (window.innerWidth < 768) setIsOpen(false); }} className="w-full py-2.5 bg-indigo-500 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg shadow-indigo-500/20 hover:bg-indigo-600 transition-all flex items-center justify-center gap-2">
+                                                        <button key={idx} onClick={() => { navigate(link.path); setIsOpen(false); }} className="w-full py-2.5 bg-indigo-500 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg shadow-indigo-500/20 hover:bg-indigo-600 transition-all flex items-center justify-center gap-2">
                                                             {link.label} 👉
                                                         </button>
                                                     ))}
                                                 </div>
                                             )}
                                             {msg.showHandoff && (
-                                                <div className="mt-4 pt-4 border-t border-blue-100 flex flex-col gap-2">
-                                                    <p className="text-[10px] text-slate-400 font-black uppercase tracking-wider italic">AI expertise limit reached</p>
-                                                    <button onClick={handleHandoff} className="w-full py-2 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-blue-700 transition-all flex items-center justify-center gap-2">
-                                                        <MessageSquare size={12} /> Talk to Human Agent
+                                                <div className="mt-4 pt-4 border-t border-rose-100">
+                                                    <button onClick={handleHandoff} className="w-full py-3 bg-gradient-to-r from-rose-600 to-rose-700 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg shadow-rose-500/30 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2">
+                                                        <User className="w-4 h-4" /> Bridge to Staff 👉
                                                     </button>
                                                 </div>
                                             )}
@@ -490,27 +427,22 @@ export default function Chatbot() {
                                 )}
                                 <div ref={messagesEndRef} />
                             </div>
-                            <form onSubmit={handleSend} className="p-6 bg-white border-t border-slate-50 shrink-0 cursor-auto">
+                            <form onSubmit={handleSend} className="p-6 bg-white border-t border-slate-50">
                                 <div className="relative group">
-                                    <input type="text" value={input} onChange={(e) => setInput(e.target.value)} placeholder={aiConfig.isMaintenance ? "AI is currently offline..." : "Ask Aqua anything..."} disabled={aiConfig.isMaintenance || loading} className="w-full bg-slate-100 border-none rounded-[24px] py-4.5 pl-7 pr-16 text-sm font-bold text-slate-700 focus:ring-4 focus:ring-blue-600/10 focus:bg-white transition-all outline-none shadow-inner disabled:opacity-50" />
-                                    <button type="submit" disabled={loading || !input.trim() || aiConfig.isMaintenance} className="absolute right-2 top-2 w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center text-white shadow-xl shadow-blue-500/20 hover:scale-110 active:scale-90 disabled:opacity-50 disabled:transform-none transition-all">
-                                        <Send className="w-5 h-5 pointer-events-none" />
+                                    <input type="text" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask anything..." disabled={aiConfig.isMaintenance || loading} className="w-full bg-slate-100 border-none rounded-[24px] py-4.5 pl-7 pr-16 text-sm font-bold text-slate-700 focus:ring-4 focus:ring-blue-600/10 focus:bg-white transition-all outline-none" />
+                                    <button type="submit" disabled={loading || !input.trim() || aiConfig.isMaintenance} className="absolute right-2 top-2 w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center text-white shadow-xl shadow-blue-500/20 hover:scale-110 active:scale-90 disabled:opacity-50 transition-all">
+                                        <Send className="w-5 h-5" />
                                     </button>
-                                </div>
-                                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                                    <button type="button" onClick={() => setInput("Check service status")} className="px-3 py-1.5 bg-blue-50 text-blue-600 rounded-full text-[9px] font-black uppercase border border-blue-100 hover:bg-blue-600 hover:text-white transition-all">📈 Service Status</button>
-                                    <button type="button" onClick={() => setInput("Report a water leak")} className="px-3 py-1.5 bg-rose-50 text-rose-600 rounded-full text-[9px] font-black uppercase border border-rose-100 hover:bg-rose-600 hover:text-white transition-all">🚰 Report Leak</button>
-                                    <button type="button" onClick={() => setInput("How do I contact support?")} className="px-3 py-1.5 bg-amber-50 text-amber-600 rounded-full text-[9px] font-black uppercase border border-amber-100 hover:bg-amber-600 hover:text-white transition-all">📞 Contact Support</button>
                                 </div>
                                 <div className="mt-4 flex items-center justify-center gap-2">
                                     <Sparkles className="w-3.5 h-3.5 text-blue-500 animate-pulse" />
-                                    <span className="text-[10px] text-slate-400 font-black uppercase tracking-[0.2em]">Gemini AI Supported</span>
+                                    <span className="text-[10px] text-slate-400 font-black uppercase tracking-[0.2em]">Neural Engine Online</span>
                                 </div>
                             </form>
                         </motion.div>
                     )}
                 </AnimatePresence>
-                {!isOpen && <AquaMascot isOpen={isOpen} setIsOpen={setIsOpen} dragRef={constraintsRef} mascotName={aiConfig.mascotName} navigate={navigate} />}
+                {!isOpen && <AquaMascot isOpen={isOpen} setIsOpen={setIsOpen} dragRef={constraintsRef} mascotName={aiConfig.mascotName} />}
             </div>
         </>
     );

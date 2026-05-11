@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Sidebar from '../../components/Sidebar';
-import { History, FileText, CheckCircle, Clock, AlertCircle, Megaphone, MoreHorizontal, Trash2, ArrowRight } from 'lucide-react';
+import { History, FileText, CheckCircle, Clock, AlertCircle, Megaphone, MoreHorizontal, Trash2, ArrowRight, Activity, MapPin } from 'lucide-react';
 import { getCurrentUser, isAuthenticated } from '../../utils/auth';
 import { supabase } from '../../utils/supabaseClient';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -18,6 +18,9 @@ export default function AppHistory() {
     const navigate = useNavigate();
     const { language } = usePreferences() || { language: 'EN' };
     const { t } = useTranslation(language);
+    const [selectedIncident, setSelectedIncident] = useState(null);
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [lightboxImage, setLightboxImage] = useState(null);
 
     useEffect(() => {
         if (!isAuthenticated()) {
@@ -162,6 +165,9 @@ export default function AppHistory() {
                                         log={log}
                                         navigate={navigate}
                                         t={t}
+                                        setSelectedIncident={setSelectedIncident}
+                                        setIsModalOpen={setIsModalOpen}
+                                        setLightboxImage={setLightboxImage}
                                     />
                                 ))
                             ) : (
@@ -180,12 +186,115 @@ export default function AppHistory() {
                         </div>
                     </div>
                 </div>
+
+                {/* --- INCIDENT DETAIL MODAL (RESTORED) --- */}
+                <AnimatePresence>
+                    {isModalOpen && selectedIncident && (
+                        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-slate-900/60 backdrop-blur-sm" onClick={() => setIsModalOpen(false)}>
+                            <motion.div
+                                initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                                animate={{ opacity: 1, scale: 1, y: 0 }}
+                                exit={{ opacity: 0, scale: 0.9, y: 20 }}
+                                className="bg-white w-full max-w-2xl rounded-[40px] shadow-2xl shadow-slate-900/40 overflow-hidden"
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                <div className="relative h-32 bg-gradient-to-br from-blue-600 to-indigo-700 p-8 flex justify-between items-start">
+                                    <div>
+                                        <h3 className="text-2xl font-black text-white tracking-tight leading-none mb-1">{selectedIncident.title}</h3>
+                                        <p className="text-blue-100 text-xs font-bold uppercase tracking-widest">Ref #{selectedIncident.id}</p>
+                                    </div>
+                                    <button onClick={() => setIsModalOpen(false)} className="w-10 h-10 rounded-2xl bg-white/20 text-white flex items-center justify-center hover:bg-white hover:text-blue-600 transition-all">
+                                        <AlertCircle size={20} className="rotate-45" />
+                                    </button>
+                                </div>
+
+                                <div className="p-8">
+                                    <div className="grid grid-cols-2 gap-4 mb-8">
+                                        <div className="p-4 rounded-3xl bg-slate-50 border border-slate-100">
+                                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Status</p>
+                                            <div className="flex items-center gap-2">
+                                                <div className={`w-2 h-2 rounded-full ${selectedIncident.status === 'Resolved' ? 'bg-emerald-500' : 'bg-blue-500 animate-pulse'}`}></div>
+                                                <span className="font-bold text-slate-800">{selectedIncident.status}</span>
+                                            </div>
+                                        </div>
+                                        <div className="p-4 rounded-3xl bg-slate-50 border border-slate-100">
+                                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Report Date</p>
+                                            <span className="font-bold text-slate-800">{selectedIncident.date}</span>
+                                        </div>
+                                    </div>
+
+                                    <div className="mb-8">
+                                        <h4 className="text-sm font-black text-slate-800 uppercase tracking-widest mb-4 flex items-center gap-2">
+                                            <Activity size={16} className="text-blue-600" />
+                                            {t('incident_details') || 'REPORT SUMMARY'}
+                                        </h4>
+                                        <div className="p-6 bg-slate-50 rounded-3xl border border-slate-100">
+                                            <p className="text-sm text-slate-600 font-medium leading-relaxed">{selectedIncident.description}</p>
+                                            <div className="mt-4 pt-4 border-t border-slate-200 flex items-center gap-2 text-xs font-bold text-slate-400">
+                                                <MapPin size={14} className="text-blue-500" />
+                                                {selectedIncident.details}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {selectedIncident.evidence && (
+                                        <div className="mb-8">
+                                            <h4 className="text-sm font-black text-slate-800 uppercase tracking-widest mb-4">Evidence Document</h4>
+                                            <div className="rounded-3xl overflow-hidden border-2 border-slate-100 bg-slate-50 relative group cursor-zoom-in" onClick={() => setLightboxImage(selectedIncident.evidence)}>
+                                                <img src={selectedIncident.evidence} alt="Evidence" className="w-full h-auto max-h-[300px] object-contain transition-transform duration-500 group-hover:scale-105" />
+                                                <div className="absolute inset-0 bg-slate-900/5 group-hover:bg-transparent transition-colors"></div>
+                                            </div>
+                                            <button 
+                                                onClick={() => setLightboxImage(selectedIncident.evidence)}
+                                                className="mt-4 w-full py-3 bg-slate-100 text-slate-600 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] hover:bg-blue-50 hover:text-blue-600 transition-all flex items-center justify-center gap-2"
+                                            >
+                                                <Activity size={14} /> Open Full Resolution
+                                            </button>
+                                        </div>
+                                    )}
+
+                                    <button
+                                        onClick={() => setIsModalOpen(false)}
+                                        className="w-full h-14 bg-blue-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-blue-500/20 hover:scale-[1.01] active:scale-95 transition-all"
+                                    >
+                                        Close Details
+                                    </button>
+                                </div>
+                            </motion.div>
+                        </div>
+                    )}
+                </AnimatePresence>
+
+                {/* --- FULLSCREEN LIGHTBOX --- */}
+                <AnimatePresence>
+                    {lightboxImage && (
+                        <motion.div 
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="fixed inset-0 z-[200] bg-slate-900/95 backdrop-blur-xl flex items-center justify-center p-4"
+                            onClick={() => setLightboxImage(null)}
+                        >
+                            <button className="absolute top-8 right-8 text-white/50 hover:text-white transition-colors">
+                                <AlertCircle size={32} className="rotate-45" />
+                            </button>
+                            <motion.img 
+                                initial={{ scale: 0.9, y: 20 }}
+                                animate={{ scale: 1, y: 0 }}
+                                exit={{ scale: 0.9, y: 20 }}
+                                src={lightboxImage} 
+                                className="max-w-full max-h-[90vh] rounded-3xl shadow-2xl border-4 border-white/10"
+                                onClick={(e) => e.stopPropagation()}
+                            />
+                        </motion.div>
+                    )}
+                </AnimatePresence>
             </main>
         </div>
     );
 }
 
-function HistoryItem({ log, navigate, t }) {
+function HistoryItem({ log, navigate, t, setSelectedIncident, setIsModalOpen, setLightboxImage }) {
     const [menuOpen, setMenuOpen] = useState(false);
     const [isHidden, setIsHidden] = useState(false);
     const [isExpanded, setIsExpanded] = useState(false);
@@ -239,15 +348,14 @@ function HistoryItem({ log, navigate, t }) {
                                 <p className="text-slate-600 font-medium mb-6 leading-relaxed">{log.details}</p>
 
                                 {log.evidence && (
-                                    <div className="mb-6 rounded-3xl overflow-hidden border-4 border-slate-50 shadow-lg group/img relative cursor-zoom-in">
+                                    <div className="mb-6 rounded-3xl overflow-hidden border-4 border-slate-50 shadow-lg group/img relative cursor-zoom-in" onClick={(e) => {
+                                        e.stopPropagation();
+                                        setLightboxImage(log.evidence);
+                                    }}>
                                         <img 
                                             src={log.evidence} 
                                             alt="Incident Evidence" 
                                             className="w-full h-auto max-h-[300px] object-cover transition-transform duration-500 group-hover/img:scale-110" 
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                window.open(log.evidence, '_blank');
-                                            }}
                                         />
                                         <div className="absolute inset-0 bg-slate-900/10 group-hover/img:bg-transparent transition-colors"></div>
                                         <div className="absolute bottom-4 right-4 bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-xl text-[10px] font-black text-slate-800 uppercase tracking-widest shadow-xl opacity-0 group-hover/img:opacity-100 transition-opacity">
@@ -276,11 +384,20 @@ function HistoryItem({ log, navigate, t }) {
                                 <button
                                     onClick={(e) => {
                                         e.stopPropagation();
-                                        navigate(log.link || '/dashboard');
+                                        setSelectedIncident({
+                                            id: log.id.replace('inc-', ''),
+                                            title: log.action,
+                                            details: log.details,
+                                            status: log.status,
+                                            date: log.time,
+                                            description: log.description || log.details,
+                                            evidence: log.evidence
+                                        });
+                                        setIsModalOpen(true);
                                     }}
-                                    className="px-6 h-12 bg-blue-600 text-white rounded-xl font-black text-xs uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-xl shadow-blue-500/20 w-auto flex items-center justify-center gap-2"
+                                    className="px-6 h-12 bg-slate-100 text-slate-600 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-slate-200 active:scale-95 transition-all w-auto flex items-center justify-center gap-2"
                                 >
-                                    {t('view_related_document')} <ArrowRight size={16} />
+                                    Open Full Incident Report <ArrowRight size={16} />
                                 </button>
                             </div>
                         </div>

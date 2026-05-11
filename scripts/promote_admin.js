@@ -2,9 +2,15 @@
 import { createClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
 
-// Manual config since we are running via node
-const supabaseUrl = 'https://meocydukqbkpnzfdvhuw.supabase.co';
-const supabaseKey = 'sb_publishable_3cGXVjH0ehu4qBljYMSI0Q_Sr0hqNby';
+dotenv.config();
+
+const supabaseProjectId = process.env.VITE_SUPABASE_PROJECT_ID;
+const supabaseUrl = process.env.VITE_SUPABASE_URL || (supabaseProjectId ? `https://${supabaseProjectId}.supabase.co` : undefined);
+const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY;
+
+if (!supabaseUrl || !supabaseKey) {
+    throw new Error('Supabase URL and Anon Key must be set in .env');
+}
 
 const supabase = createClient(supabaseUrl, supabaseKey);
 

@@ -175,7 +175,7 @@ export default function Sidebar({ isOpen, toggleSidebar }) {
                                         className={`nav-item cursor-pointer flex items-center gap-4 px-4 py-3.5 rounded-xl transition-all group ${isActive('/admin/config') ? 'active bg-slate-900 text-white shadow-lg shadow-slate-500/30' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'}`}
                                     >
                                         <Settings size={20} className={isActive('/admin/config') ? 'text-white' : 'group-hover:text-slate-900'} />
-                                        <span className="font-bold text-sm whitespace-nowrap">{t('system_dna')}</span>
+                                        <span className="font-bold text-sm whitespace-nowrap">{t('management_hub')}</span>
                                     </Link>
                                     <Link
                                         to="/admin/audit"
@@ -230,13 +230,33 @@ export default function Sidebar({ isOpen, toggleSidebar }) {
                             <button
                                 onClick={async () => {
                                     setIsLoggingOut(true);
-                                    await logoutUser();
-                                    setShowLogoutModal(false);
-                                    navigate('/login');
+                                    setLogoutProgress(0);
+                                    
+                                    const startTime = Date.now();
+                                    const duration = 3000;
+                                    
+                                    const interval = setInterval(async () => {
+                                        const elapsed = Date.now() - startTime;
+                                        const progress = Math.min(Math.floor((elapsed / duration) * 100), 100);
+                                        setLogoutProgress(progress);
+                                        
+                                        if (elapsed >= duration) {
+                                            clearInterval(interval);
+                                            await logoutUser();
+                                            setShowLogoutModal(false);
+                                            navigate('/login');
+                                        }
+                                    }, 30);
                                 }}
-                                className="flex-1 px-6 py-3 rounded-xl bg-rose-600 text-white font-bold hover:bg-rose-700 shadow-lg shadow-rose-200 transition-all active:scale-95 flex items-center justify-center gap-2"
+                                className="flex-1 px-6 py-3 rounded-xl bg-rose-600 text-white font-bold hover:bg-rose-700 shadow-lg shadow-rose-200 transition-all active:scale-95 flex items-center justify-center gap-2 overflow-hidden relative"
                             >
-                                {isLoggingOut ? "Processing..." : "Sign Out"}
+                                {isLoggingOut && (
+                                    <div 
+                                        className="absolute bottom-0 left-0 h-1 bg-white/30 transition-all duration-300"
+                                        style={{ width: `${logoutProgress}%` }}
+                                    />
+                                )}
+                                {isLoggingOut ? `${logoutProgress}%` : t('sign_out')}
                             </button>
                         </div>
                     </div>

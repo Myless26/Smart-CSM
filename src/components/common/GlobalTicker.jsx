@@ -1,42 +1,90 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../utils/supabaseClient';
 import { AlertTriangle, Info, Zap, X } from 'lucide-react';
+import { getCurrentUser } from '../../utils/auth';
 
 export default function GlobalTicker() {
     const [activeAnnouncements, setActiveAnnouncements] = useState([]);
     const [isVisible, setIsVisible] = useState(true);
+    const [session, setSession] = useState(null);
 
     useEffect(() => {
-        fetchActiveAnnouncements();
+        let channel = null;
+        let authSubscription = null;
 
-        // Subscribe to real-time changes
-        const channel = supabase
-            .channel('public:announcements')
-            .on(
-                'postgres_changes',
-                { event: '*', schema: 'public', table: 'announcements' },
-                () => {
-                    fetchActiveAnnouncements();
+        const initialize = async () => {
+            const { data: sessionData } = await supabase.auth.getSession();
+            setSession(sessionData?.session ?? null);
+
+            if (!sessionData?.session) {
+                return;
+            }
+
+            await fetchActiveAnnouncements();
+
+            channel = supabase
+                .channel('public:announcements')
+                .on(
+                    'postgres_changes',
+                    { event: '*', schema: 'public', table: 'announcements' },
+                    () => {
+                        fetchActiveAnnouncements();
+                    }
+                )
+                .subscribe((status) => {
+                    if (status === 'CHANNEL_ERROR') {
+                        console.warn('GlobalTicker: Table "announcements" not found or access denied. Ticker will remain hidden.');
+                    }
+                });
+        };
+
+        initialize();
+
+        const { data } = supabase.auth.onAuthStateChange((event, sessionInfo) => {
+            authSubscription = data?.subscription ?? null;
+            const newSession = sessionInfo?.session ?? null;
+            setSession(newSession);
+
+            if (newSession) {
+                fetchActiveAnnouncements();
+            } else {
+                setActiveAnnouncements([]);
+                if (channel) {
+                    supabase.removeChannel(channel);
+                    channel = null;
                 }
-            )
-            .subscribe((status) => {
-                if (status === 'CHANNEL_ERROR') {
-                    console.warn('GlobalTicker: Table "announcements" not found or access denied. Ticker will remain hidden.');
-                }
-            });
+            }
+        });
 
         return () => {
-            supabase.removeChannel(channel);
+            authSubscription?.unsubscribe();
+            if (channel) {
+                supabase.removeChannel(channel);
+            }
         };
     }, []);
 
     const fetchActiveAnnouncements = async () => {
         try {
-            const { data, error } = await supabase
+            const userBarangay = getCurrentUser()?.barangay;
+
+            let query = supabase
                 .from('announcements')
                 .select('*')
                 .eq('is_active', true)
                 .order('created_at', { ascending: false });
+
+            // If user has a barangay, show global (null) OR their specific barangay
+            // If they are admin or have no barangay, show all? 
+            // Let's show Global + Targeted for the user.
+            if (userBarangay) {
+                query = query.or(`target_barangay.is.null,target_barangay.eq."${userBarangay}"`);
+            } else {
+                // If no barangay (admin or guest), only show global ones to avoid clutter
+                query = query.is('target_barangay', null);
+            }
+
+            const { data, error } = await query;
 
             if (error) throw error;
             if (data) setActiveAnnouncements(data);

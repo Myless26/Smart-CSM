@@ -1,21 +1,51 @@
-import { supabase } from './supabaseClient';
+import { supabase } from './supabaseClient.js';
+
+const getSupabaseRedirectTarget = () => {
+    const safeOrigin = (typeof window !== 'undefined' && window.location?.origin?.startsWith('http'))
+        ? window.location.origin
+        : 'http://localhost:5173';
+    return `${safeOrigin}/auth/callback`;
+};
 
 // Google OAuth
 export const signInWithGoogle = async () => {
     try {
+        // Clear intent but NOT the supabase internal state which might be needed for PKCE
+        localStorage.removeItem('smart_csm_current_user');
+        
+        // Always use the standard callback path for Google Auth to avoid 401s
+        const redirectTo = getSupabaseRedirectTarget();
+        console.log(`[Auth] Starting Google login, redirecting to: ${redirectTo}`);
+
         const { data, error } = await supabase.auth.signInWithOAuth({
             provider: 'google',
             options: {
-                redirectTo: `${window.location.origin}/dashboard`,
-                queryParams: { access_type: 'offline', prompt: 'consent' }
+                redirectTo,
+                queryParams: {
+                    access_type: 'offline',
+                    prompt: 'consent'
+                }
             }
         });
-        return error ? { success: false, message: error.message } : { success: true, data };
+
+        if (error) {
+            console.error("[Auth] OAuth Error:", error);
+            return { success: false, message: error.message };
+        }
+
+        if (data?.url && typeof window !== 'undefined') {
+            window.location.href = data.url;
+            return { success: true, data };
+        }
+
+        return { success: true, data };
     } catch (error) {
-        return { success: false, message: error.message };
+        console.error("[Auth] Fatal OAuth Error:", error);
+        return { success: false, message: error?.message || 'Google login failed.' };
     }
 };
 
+// ... remaining functions kept as is ...
 // Register new user
 export const registerUser = async (userData) => {
     try {
@@ -63,6 +93,7 @@ export const loginUser = async (email, password) => {
             email: authData.user.email,
             name: profile?.full_name || authData.user.email.split('@')[0],
             role: profile?.role || 'customer',
+            barangay: profile?.barangay,
             avatar_url: profile?.avatar_url,
             phone: profile?.phone,
             account_no: profile?.account_no || `PW-${authData.user.id.slice(0, 8).toUpperCase()}`,

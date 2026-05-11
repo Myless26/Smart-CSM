@@ -230,11 +230,14 @@ export default function UserDashboard() {
                 }));
                 setUserIncidents(mappedIncidents);
 
-                const inProgressCount = incidentData.filter(i => i.status !== 'Resolved').length;
+                const pendingCount = incidentData.filter(i => i.status === 'Pending').length;
+                const inProgressCount = incidentData.filter(i => i.status === 'In Progress' || i.status === 'Dispatched' || i.status === 'On-Site').length;
                 const resolvedCount = incidentData.filter(i => i.status === 'Resolved').length;
 
                 setStats([
-                    { label: t('active_incidents'), value: inProgressCount.toString(), change: "Live", trend: "up", icon: <Activity />, color: "bg-blue-500" },
+                    { label: t('total_incidents'), value: incidentData.length.toString(), change: "Live", trend: "up", icon: <Activity />, color: "bg-blue-500" },
+                    { label: t('pending'), value: pendingCount.toString(), change: "Active", trend: "down", icon: <Clock />, color: "bg-amber-500" },
+                    { label: t('in_progress'), value: inProgressCount.toString(), change: "Active", trend: "up", icon: <AlertCircle />, color: "bg-blue-600" },
                     { label: t('resolved'), value: resolvedCount.toString(), change: "Success", trend: "up", icon: <CheckCircle />, color: "bg-emerald-500" },
                 ]);
             }
@@ -453,8 +456,8 @@ export default function UserDashboard() {
                                 {t('full_analytics')}
                             </button>
                         </div>
-                        <div className="h-[250px] w-full relative z-10">
-                            <ResponsiveContainer width="100%" height="100%">
+                        <div className="h-[250px] w-full relative z-10" style={{ minHeight: '250px' }}>
+                            <ResponsiveContainer width="99%" height="100%" minHeight={250}>
                                 <AreaChart data={weeklyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                                     <defs>
                                         <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">

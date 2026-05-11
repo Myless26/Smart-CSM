@@ -109,8 +109,7 @@ export default function AdminAuditLog() {
 
         const channel = supabase
             .channel('audit_logs_channel')
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'incidents' }, fetchAuditLogs)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'announcements' }, fetchAuditLogs)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'audit_logs' }, fetchAuditLogs)
             .subscribe();
 
         return () => supabase.removeChannel(channel);
@@ -129,106 +128,29 @@ export default function AdminAuditLog() {
     const fetchAuditLogs = async () => {
         setLoading(true);
         try {
-            // Enhanced audit log with comprehensive tracking
-            const combinedLogs = [];
-
-            // 1. Fetch recent incidents with status change tracking
-            const { data: incidentData } = await supabase
-                .from('incidents')
+            const { data, error } = await supabase
+                .from('audit_logs')
                 .select('*')
                 .order('created_at', { ascending: false })
-                .limit(100);
+                .limit(500);
 
-            // 2. Fetch recent announcements
-            const { data: announcementData } = await supabase
-                .from('announcements')
-                .select('*')
-                .order('created_at', { ascending: false })
-                .limit(50);
-
-            // 3. Fetch user activities (logins, profile changes)
-            const { data: userData } = await supabase
-                .from('profiles')
-                .select('*')
-                .order('updated_at', { ascending: false })
-                .limit(50);
-
-            // 3. Fetch user activities (logins, profile changes)
-
-            // Process incident logs
-            if (incidentData) {
-                incidentData.forEach(inc => {
-                    combinedLogs.push({
-                        id: `log-inc-${inc.id}`,
-                        timestamp: inc.created_at,
-                        user: inc.user_name || 'Anonymous User',
-                        action: 'CREATE_INCIDENT',
-                        table: 'public.incidents',
-                        details: `New incident reported: ${inc.type} in ${inc.location}`,
-                        raw: JSON.stringify(inc),
-                        severity: inc.urgency,
-                        category: 'incident'
-                    });
-
-                    // Add status change logs if updated
-                    if (inc.updated_at && inc.updated_at !== inc.created_at) {
-                        combinedLogs.push({
-                            id: `log-inc-update-${inc.id}`,
-                            timestamp: inc.updated_at,
-                            user: 'System Admin',
-                            action: 'UPDATE_INCIDENT',
-                            table: 'public.incidents',
-                            details: `Incident status changed to: ${inc.status}`,
-                            raw: JSON.stringify({ old_status: 'Previous', new_status: inc.status, incident_id: inc.id }),
-                            severity: inc.urgency,
-                            category: 'incident'
-                        });
-                    }
-                });
+            if (error) throw error;
+            
+            if (data) {
+                // Map the new audit_logs structure to the component's expected format
+                const mappedLogs = data.map(log => ({
+                    id: log.id,
+                    timestamp: log.created_at,
+                    user: log.user_email || 'System User',
+                    action: log.action,
+                    table: log.target_table,
+                    details: log.details,
+                    raw: log.raw_data ? JSON.stringify(log.raw_data) : '{}',
+                    severity: log.severity,
+                    category: log.category
+                }));
+                setLogs(mappedLogs);
             }
-
-            // Process announcement logs
-            if (announcementData) {
-                announcementData.forEach(ann => {
-                    combinedLogs.push({
-                        id: `log-ann-${ann.id}`,
-                        timestamp: ann.created_at,
-                        user: 'System Admin',
-                        action: 'CREATE_BROADCAST',
-                        table: 'public.announcements',
-                        details: `Broadcast sent: ${ann.title} (${ann.type})`,
-                        raw: JSON.stringify(ann),
-                        severity: ann.type === 'Emergency' ? 'high' : 'medium',
-                        category: 'broadcast'
-                    });
-                });
-            }
-
-            // Process user activity logs
-            if (userData) {
-                userData.forEach(profile => {
-                    if (profile.updated_at && profile.updated_at !== profile.created_at) {
-                        combinedLogs.push({
-                            id: `log-user-${profile.id}`,
-                            timestamp: profile.updated_at,
-                            user: profile.full_name || 'Unknown User',
-                            action: 'UPDATE_PROFILE',
-                            table: 'public.profiles',
-                            details: `User profile updated for ${profile.full_name}`,
-                            raw: JSON.stringify({ user_id: profile.id, updated_fields: 'profile_data' }),
-                            severity: 'low',
-                            category: 'user'
-                        });
-                    }
-                });
-            }
-
-            // Process user activity logs
-
-            // Sort by timestamp descending
-            combinedLogs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-            setLogs(combinedLogs);
-
         } catch (err) {
             console.error('Error fetching audit logs:', err);
         } finally {
@@ -359,7 +281,7 @@ export default function AdminAuditLog() {
     return (
         <div className="dashboard-layout">
             <Sidebar isOpen={sidebarOpen} toggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
-            <main className="dashboard-main overflow-hidden h-screen flex flex-col relative bg-slate-50">
+            <main className="dashboard-main overflow-hidden h-screen flex flex-col relative bg-slate-50 dark:bg-slate-900 transition-colors">
                 <DashboardHeader
                     user={user}
                     onUpdateUser={setUser}
@@ -384,7 +306,7 @@ export default function AdminAuditLog() {
                                     setFilterTable(e.target.value);
                                     setCurrentPage(1);
                                 }}
-                                className="h-12 bg-white px-4 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 outline-none appearance-none pr-8 relative cursor-pointer"
+                                className="h-12 bg-white dark:bg-slate-800 px-4 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-200 outline-none appearance-none pr-8 relative cursor-pointer"
                             >
                                 <option value="all">All Tables</option>
                                 <option value="incidents">public.incidents</option>
@@ -399,7 +321,7 @@ export default function AdminAuditLog() {
                                     setFilterAction(e.target.value);
                                     setCurrentPage(1);
                                 }}
-                                className="h-12 bg-white px-4 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 outline-none appearance-none pr-8 relative cursor-pointer"
+                                className="h-12 bg-white dark:bg-slate-800 px-4 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-200 outline-none appearance-none pr-8 relative cursor-pointer"
                             >
                                 <option value="all">All Actions</option>
                                 <option value="CREATE">Create</option>
@@ -418,7 +340,7 @@ export default function AdminAuditLog() {
                                             setDateRange(prev => ({ ...prev, start: e.target.value }));
                                             setCurrentPage(1);
                                         }}
-                                        className="h-12 bg-white px-3 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 outline-none hover:border-blue-500 transition-colors"
+                                        className="h-12 bg-white dark:bg-slate-800 px-3 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-200 outline-none hover:border-blue-500 transition-colors"
                                     />
                                 </div>
                                 <div className="flex flex-col gap-1">
@@ -430,7 +352,7 @@ export default function AdminAuditLog() {
                                             setDateRange(prev => ({ ...prev, end: e.target.value }));
                                             setCurrentPage(1);
                                         }}
-                                        className="h-12 bg-white px-3 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 outline-none hover:border-blue-500 transition-colors"
+                                        className="h-12 bg-white dark:bg-slate-800 px-3 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-200 outline-none hover:border-blue-500 transition-colors"
                                     />
                                 </div>
                             </div>
@@ -439,7 +361,7 @@ export default function AdminAuditLog() {
                                 onClick={() => setShowNotificationLogs(!showNotificationLogs)}
                                 className={`h-12 px-4 border rounded-xl text-sm font-bold transition-colors shrink-0 flex items-center gap-2 ${showNotificationLogs
                                         ? 'bg-blue-600 text-white border-blue-600'
-                                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
                                     }`}
                             >
                                 <Mail size={16} />
@@ -469,7 +391,7 @@ export default function AdminAuditLog() {
                     </div>
 
                     {/* Data Table */}
-                    <div className="bg-white border text-left border-slate-200 rounded-3xl shadow-sm flex-1 overflow-hidden flex flex-col mb-4">
+                    <div className="bg-white dark:bg-slate-800/50 border text-left border-slate-200 dark:border-slate-700 rounded-3xl shadow-sm flex-1 overflow-hidden flex flex-col mb-4">
                         <div className="bg-slate-800 text-slate-300 text-[10px] font-black uppercase tracking-widest flex items-center p-4 border-b border-slate-700 shrink-0">
                             <div className="w-48 ml-4">Timestamp (UTC+8)</div>
                             <div className="w-48">Actor</div>
@@ -493,13 +415,13 @@ export default function AdminAuditLog() {
                                     <div
                                         key={log.id}
                                         onClick={() => toggleLog(log)}
-                                        className={`flex items-center p-4 border-b border-slate-50 hover:bg-slate-50 transition-colors cursor-pointer group ${index % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'}`}
+                                        className={`flex items-center p-4 border-b border-slate-50 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors cursor-pointer group ${index % 2 === 0 ? 'bg-white dark:bg-transparent' : 'bg-slate-50/50 dark:bg-slate-800/30'}`}
                                     >
                                         <div className="w-48 ml-4 flex items-center gap-2 text-xs font-bold text-slate-500">
                                             <Clock size={12} className="text-slate-400" />
                                             {new Date(log.timestamp).toLocaleString()}
                                         </div>
-                                        <div className="w-48 text-xs font-bold text-slate-700 truncate pr-4">
+                                        <div className="w-48 text-xs font-bold text-slate-700 dark:text-slate-200 truncate pr-4">
                                             {log.user}
                                         </div>
                                         <div className="w-32">
@@ -514,8 +436,8 @@ export default function AdminAuditLog() {
                                             {log.table}
                                         </div>
                                         <div className="flex-1 flex items-center justify-between min-w-0">
-                                            <p className="text-[12px] font-bold text-slate-700 truncate pr-4">{log.details}</p>
-                                            <div className="px-3 py-1 bg-slate-100 rounded-lg text-[9px] font-black text-slate-400 uppercase opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <p className="text-[12px] font-bold text-slate-700 dark:text-slate-300 truncate pr-4">{log.details}</p>
+                                            <div className="px-3 py-1 bg-slate-100 dark:bg-slate-700 rounded-lg text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase opacity-0 group-hover:opacity-100 transition-opacity">
                                                 Details
                                             </div>
                                         </div>
@@ -525,7 +447,7 @@ export default function AdminAuditLog() {
                         </div>
 
                         {/* Footer Status & Pagination */}
-                        <div className="bg-slate-50 border-t border-slate-100 p-3 flex justify-between items-center shrink-0">
+                        <div className="bg-slate-50 dark:bg-slate-800/80 border-t border-slate-100 dark:border-slate-700 p-3 flex justify-between items-center shrink-0">
                             <div className="flex items-center gap-6">
                                 <div className="flex items-center gap-2">
                                     <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
@@ -540,14 +462,14 @@ export default function AdminAuditLog() {
                                 <button
                                     disabled={currentPage === 1}
                                     onClick={() => setCurrentPage(prev => prev - 1)}
-                                    className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-[10px] font-black uppercase text-slate-600 disabled:opacity-40 hover:bg-slate-50 transition-colors"
+                                    className="px-3 py-1.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-[10px] font-black uppercase text-slate-600 dark:text-slate-300 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-600 transition-colors"
                                 >
                                     Prev
                                 </button>
                                 <button
                                     disabled={currentPage >= totalPages}
                                     onClick={() => setCurrentPage(prev => prev + 1)}
-                                    className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-[10px] font-black uppercase text-slate-600 disabled:opacity-40 hover:bg-slate-50 transition-colors"
+                                    className="px-3 py-1.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-[10px] font-black uppercase text-slate-600 dark:text-slate-300 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-600 transition-colors"
                                 >
                                     Next
                                 </button>
@@ -563,7 +485,7 @@ export default function AdminAuditLog() {
                             className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] animate-fade-in"
                             onClick={() => setSelectedLog(null)}
                         />
-                        <div className="fixed top-0 right-0 h-full w-[450px] bg-white shadow-[-20px_0_50px_rgba(0,0,0,0.1)] z-[101] animate-slide-left flex flex-col">
+                        <div className="fixed top-0 right-0 h-full w-[450px] bg-white dark:bg-slate-800 shadow-[-20px_0_50px_rgba(0,0,0,0.1)] z-[101] animate-slide-left flex flex-col">
                             <div className="p-8 bg-slate-900 text-white flex justify-between items-start shrink-0">
                                 <div>
                                     <div className="flex items-center gap-3 mb-2">

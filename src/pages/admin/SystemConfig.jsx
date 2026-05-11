@@ -131,8 +131,8 @@ export default function SystemConfig() {
                 <DashboardHeader
                     user={user}
                     onUpdateUser={setUser}
-                    title={t('master_system_config')}
-                    subtitle={t('global_dna_subtitle')}
+                    title={t('management_hub')}
+                    subtitle={t('hub_subtitle')}
                     icon={<Settings size={28} />}
                     iconBgColor="bg-slate-900"
                     searchQuery={searchTerm}
@@ -234,12 +234,16 @@ export default function SystemConfig() {
                                     {config.MALAYBALAY_BARANGAYS?.map((b, idx) => (
                                         <div
                                             key={idx}
-                                            className="group flex items-center justify-between px-4 py-2 bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 rounded-xl transition-all"
+                                            onClick={() => navigate(`/admin/barangay/${encodeURIComponent(b)}`)}
+                                            className="group flex items-center justify-between px-4 py-2 bg-white hover:bg-blue-600 border border-slate-200 hover:border-blue-600 rounded-xl transition-all cursor-pointer hover:shadow-lg hover:shadow-blue-500/20 group/item"
                                         >
-                                            <span className="text-sm font-bold text-slate-700 group-hover:text-blue-700">{b}</span>
+                                            <span className="text-xs font-black text-slate-700 group-hover:text-white uppercase tracking-wider">{b}</span>
                                             <button
-                                                onClick={() => removeBarangay(b)}
-                                                className="text-slate-300 hover:text-red-500 transition-colors ml-2"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    removeBarangay(b);
+                                                }}
+                                                className="text-slate-300 hover:text-white transition-colors ml-2"
                                             >
                                                 <X size={14} />
                                             </button>

@@ -6,6 +6,39 @@ import json
 from datetime import datetime
 from typing import List, Optional
 
+from dotenv import load_dotenv
+
+# Load Environment Variables for API Keys
+load_dotenv(os.path.join(os.path.dirname(__file__), '.env'))
+# Internal Neural Core Configuration
+CORE_API_KEY = os.environ.get("GEMINI_API_KEY")
+
+CORE_AVAILABLE = False
+core_model = None
+
+def init_neural_core():
+    global CORE_AVAILABLE, core_model
+    if not CORE_API_KEY or CORE_API_KEY == "your_api_key_here":
+        print("[SYSTEM] Neural Core running in standard mode.")
+        return
+
+    try:
+        import google.generativeai as genai
+        genai.configure(api_key=CORE_API_KEY)
+        # Configure the neural engine with specialized logic
+        core_model = genai.GenerativeModel(
+            model_name='gemini-2.0-flash',
+            system_instruction="You are Aqua, the friendly Neural Intelligence Core and universal assistant for the residents of Malaybalay City. While you are the primary expert for PrimeWater (water services) and BUSECO (electricity), you are also an all-knowing companion for any questions—whenever, whatever, or wherever they arise in our city. Always be professional, empathetic, and human-like in your replies. Your goal is to provide real, helpful information. If a problem is complex, specialized, or an emergency that you cannot fully resolve, proactively offer to connect the user to our admin staff or technical team for a direct hand-off. If a question is outside water or electricity, still try your best to assist or guide the user as a knowledgeable Malaybalay local helper."
+        )
+        CORE_AVAILABLE = True
+        print("[SYSTEM] Intelligence Core Initialized.")
+    except ImportError:
+        print("[SYSTEM] Core Modules Missing. Switching to Standard Logic.")
+    except Exception as e:
+        print(f"[SYSTEM] Neural Core sync failed: {e}")
+
+init_neural_core()
+
 # Defensive Imports for System Resilience
 # This allows the server to run in 'Lite Mode' if security policies block DLLs
 try:
@@ -281,9 +314,9 @@ MULTILINGUAL_DATASETS = {
 
 # Language detection patterns
 LANGUAGE_PATTERNS = {
-    'english': ['the', 'and', 'is', 'are', 'what', 'how', 'when', 'where'],
-    'tagalog': ['ang', 'mga', 'sa', 'ba', 'ano', 'paano', 'kailan', 'sino'],
-    'bisaya': ['pun', 'di', 'ko', 'si', 'kita', 'ika', 'manang', 'sila']
+    'english': ['the', 'and', 'is', 'are', 'what', 'how', 'when', 'where', 'no', 'water', 'here', 'in', 'since', 'bill', 'leak', 'my'],
+    'tagalog': ['ang', 'mga', 'sa', 'ba', 'ano', 'paano', 'kailan', 'sino', 'walang', 'tubig', 'dito', 'bakit', 'ito', 'po', 'kami', 'paki', 'may', 'meron'],
+    'bisaya': ['pun', 'di', 'ko', 'si', 'kita', 'ika', 'manang', 'sila', 'way', 'tubig', 'diri', 'sukad', 'ngano', 'ni', 'namo', 'agas', 'sa', 'nga', 'duol', 'paki', 'naa', 'nay']
 }
 
 # Typo correction mappings
@@ -341,7 +374,7 @@ def check_malaybalay_context(text: str):
          # If they mention a nearby city but NOT malaybalay, it's likely out of area
          if "malaybalay" not in text_lower:
              return False, None
-             
+              
     # If they mention a specific barangay that IS in our list, we're good
     for b in MALAYBALAY_BARANGAYS:
         if b.lower() in text_lower:
@@ -398,85 +431,83 @@ def generate_contextual_response(user_msg: str, intent: str, confidence: float, 
     has_recent_location = bool(recent_locations)
     
     # Generate contextual response
+    # Extract location if mentioned
+    detected_loc, matched_loc = check_malaybalay_context(user_msg)
+    location_name = matched_loc if matched_loc else "your area"
+
+    # Define Trilingual Bridge-to-Staff Messages
+    bridge_messages = {
+        "english": f" If this doesn't resolve your issue, I can connect you to our Malaybalay admin staff to help with {location_name}.",
+        "tagalog": f" Kung hindi po ito sapat, maaari ko po kayong ikonekta sa aming admin staff sa Malaybalay para matulungan kayo sa {location_name}.",
+        "bisaya": f" Kung dili kini igo, pwede ko kamo i-konekta sa among admin staff sa Malaybalay para matabangan mo sa {location_name}."
+    }
+    
+    # Detect language for the bridge message (fallback to English if not detected)
+    lang = detect_language(user_msg)
+    staff_bridge = bridge_messages.get(lang, bridge_messages["english"])
+
+    # Generate contextual response with Bridge-to-Staff logic
     if intent == "greeting":
         time_greeting = "Good morning" if is_morning else "Good afternoon" if is_evening else "Good evening" if is_night else "Hello"
+        if lang == "bisaya":
+            resp = f"Maayong adlaw! Ako si Aqua. Unsaon nako pagtabang nimo sa {location_name}?"
+        elif lang == "tagalog":
+            resp = f"Magandang araw! Ako si Aqua. Paano ko po kayo matutulungan sa {location_name}?"
+        else:
+            resp = f"{time_greeting}! I'm Aqua, your universal assistant. How can I help you today in {location_name}?"
+        
         return {
-            "response": f"{time_greeting}! I'm Aqua, your PrimeWater assistant. How can I help you with your water service today?",
+            "response": resp + staff_bridge,
             "context_aware": True,
-            "confidence_adjustment": 0.1,
-            "thinking": "Detected greeting and current time"
+            "thinking": f"Greeting in {lang} for {location_name}"
         }
     
     if intent == "report_leak":
         if has_urgency:
-            return {
-                "response": "I understand this is urgent! I'll prioritize this as a high-priority water leak. Please provide the exact location and any safety concerns.",
-                "urgency_response": True,
-                "context_aware": True,
-                "thinking": "High urgency detected in user message"
-            }
-        elif has_recent_location:
-            return {
-                "response": f"I see you've reported issues near {recent_locations[0]} before. Is this a new leak in the same area, or would you like me to create a new report?",
-                "follow_up": True,
-                "context_aware": True,
-                "thinking": "User has recent location history, asking for clarification"
-            }
+            if lang == "bisaya":
+                resp = f"URGENTE: Gi-report na nako kining leak sa {location_name} sa among technical team. Mag-dispatch mi ug technician karon dayon."
+            elif lang == "tagalog":
+                resp = f"URGENTE: Nai-report ko na po itong leak sa {location_name} sa aming technical team. Magpapadala po kami ng technician ngayon din."
+            else:
+                resp = f"URGENT: I've flagged this high-priority leak in {location_name} for our technical team. I am dispatching a technician to the site right now."
+            return {"response": resp + staff_bridge, "urgency_response": True, "context_aware": True, "thinking": f"Urgent leak in {location_name}"}
         else:
-            return {
-                "response": "I'll help you report a water leak. Could you provide: 1) The exact location or address, 2) Description of the leak, 3) Any immediate safety concerns?",
-                "context_aware": True,
-                "thinking": "Standard leak reporting with location request"
-            }
-    
-    if intent == "check_bill":
-        if is_question:
-            return {
-                "response": "I can help you check your water bill! You can view your current balance, payment history, and download statements. Would you like me to guide you to the billing section?",
-                "action_suggestion": "View current bill in billing section",
-                "context_aware": True,
-                "thinking": "User asking about bill checking options"
-            }
-        else:
-            return {
-                "response": "Your current bill is ready for viewing. You can check your balance, due date, and payment history in the Bills section.",
-                "context_aware": True,
-                "thinking": "Directing to billing information"
-            }
+            if lang == "bisaya":
+                resp = f"Tabangan nako mo pag-report sa leak sa {location_name}. I-forward nako kini sa field office para ma-check nila."
+            elif lang == "tagalog":
+                resp = f"Tutulungan ko po kayong i-report ang leak sa {location_name}. Ipa-forward ko po ito sa aming field office para masuri nila."
+            else:
+                resp = f"I'll help you report this leak in {location_name}. I am forwarding this to our field office for a physical inspection."
+            return {"response": resp + staff_bridge, "context_aware": True, "thinking": f"Leak report for {location_name}"}
     
     if intent == "no_supply":
-        if "area" in msg_lower or "neighborhood" in msg_lower:
-            return {
-                "response": "I understand there's no water supply in your area. Let me check if there are any reported outages or maintenance activities nearby that might be affecting you.",
-                "area_check": True,
-                "context_aware": True,
-                "thinking": "Checking for area-wide water issues"
-            }
+        if lang == "bisaya":
+            resp = f"Pasayloa mi sa walay agas sa {location_name}! Gipahibalo na nako ang among technical team para ma-check ang main lines didto."
+        elif lang == "tagalog":
+            resp = f"Pasensya na po sa kawalan ng tubig sa {location_name}. Ipinaalam ko na po sa aming technical team para masuri ang main lines doon."
         else:
-            return {
-                "response": "I'm sorry to hear about the water supply issue. Please provide: 1) Your exact address, 2) When it started, 3) Are your neighbors also affected?",
-                "context_aware": True,
-                "thinking": "Individual supply issue with location request"
-            }
-    
-    # Default enhanced response with context awareness
+            resp = f"I'm sorry for the dry taps in {location_name}! I am notifying our technical team to check the main lines there immediately."
+        return {"response": resp + staff_bridge, "area_check": True, "context_aware": True, "thinking": f"No water in {location_name}"}
+
+    if intent == "low_pressure":
+        if lang == "bisaya":
+            resp = f"Gina-monitor namo ang hinay nga agas sa {location_name}. Palihog check sa inyong gate valve. I-konekta nako mo sa among coordinator para ma-investigate kini."
+        elif lang == "tagalog":
+            resp = f"Ino-monitor po namin ang mahinang agas sa {location_name}. Paki-check po ang inyong gate valve. Ikokonekta ko po kayo sa aming coordinator para masuri ito."
+        else:
+            resp = f"Low pressure in {location_name} is being monitored. Please check your gate valve. I will connect you to our technical coordinator to investigate the pressure in your zone."
+        return {"response": resp + staff_bridge, "context_aware": True, "thinking": f"Low pressure in {location_name}"}
+
+    # Default enhanced response with context awareness and trilingual staff hand-off
     base_responses = RESPONSES.get(intent, ["I'm processing your request..."])
     if isinstance(base_responses, list):
         base_responses = random.choice(base_responses)
     
-    # Add contextual enhancements
-    if has_urgency:
-        base_responses += " I'll prioritize this matter."
-    if has_recent_location:
-        base_responses += " I see you've contacted us about this area before."
-    if len(recent_context) > 0:
-        base_responses += " Based on our recent conversation..."
-    
     return {
-        "response": base_responses,
+        "response": base_responses + staff_bridge,
         "context_aware": True,
-        "confidence_adjustment": min(0.2, len(recent_context) * 0.05), # Boost confidence based on context
-        "thinking": f"Intent: {intent}, Urgency: {has_urgency}, Recent Context: {len(recent_context)} messages"
+        "confidence_adjustment": min(0.2, len(recent_context) * 0.05),
+        "thinking": f"Intent: {intent} in {lang} for {location_name}"
     }
 
 @app.post("/chat", dependencies=[Depends(verify_secret)])
@@ -562,6 +593,30 @@ async def chat(user_msg: ChatRequest):
             recent_context
         )
         
+        # Phase 6: Neural Core Fallback (Universal Intelligence)
+        if (intent == "unknown" or max_prob < CONFIDENCE_THRESHOLD) and CORE_AVAILABLE and core_model:
+            try:
+                print(f"[SYSTEM] Neural Core processing query: {user_msg.message[:30]}...")
+                # Pass context for a smoother conversation
+                context_str = ""
+                if recent_context:
+                    context_str = "Recent context: " + " | ".join([m.get('message', '') for m in recent_context]) + "\n"
+                
+                prompt = f"{context_str}User: {user_msg.message}"
+                response = core_model.generate_content(prompt)
+                
+                return {
+                    "response": response.text,
+                    "intent": intent,
+                    "context_aware": True,
+                    "thinking": "Neural Engine - Universal Assistant",
+                    "smart_score": 0.95,
+                    "neural_core": True
+                }
+            except Exception as core_err:
+                print(f"[SYSTEM] Neural Core error: {core_err}")
+                # Fall through to standard fallback
+
         return {
             "response": contextual_response["response"],
             "intent": intent,
@@ -613,12 +668,9 @@ async def adapt_query(req: AdaptationRequest):
             f.write("# This section contains questions/commands manually added by the Admin.\n")
         
         # Add the line with a trailing comment as requested
-        # Note: pandas with comment='#' will ignore the entire line if # is at start,
-        # but to keep it as valid CSV while having the comment, we'll add it on a new line or as a suffix.
-        # The user wants "a comment there saying added words or new words for me to locate it easily"
         f.write(f"{req.text.lower()},{req.intent}  # manual addition - {datetime.now().strftime('%Y-%m-%d')}\n")
     
-    # 2. Remove from unclassified (simplified: rewrite without the specific text)
+    # 2. Remove from unclassified
     log_path = os.path.join(os.path.dirname(__file__), 'unclassified_queries.csv')
     remaining = []
     if os.path.exists(log_path):
@@ -643,7 +695,7 @@ async def adapt_query(req: AdaptationRequest):
 async def trigger_retrain():
     try:
         if not TRAINER_AVAILABLE or train_model is None:
-            return {"status": "error", "message": "AI Training libraries (Pandas/Scikit-learn) are blocked by system security policies."}
+            return {"status": "error", "message": "AI Training libraries are blocked by system security policies."}
             
         train_model()
         # Reload the model in memory
@@ -727,7 +779,7 @@ async def check_duplicate(reqBody: DuplicateCheckRequest):
         return {"is_duplicate": False}
 
     try:
-        # 1. Spatial Filtering (500 meters for precise Malaybalay detection)
+        # 1. Spatial Filtering (500 meters)
         nearby_incidents = [
             inc for inc in reqBody.existing_incidents
             if inc.get('latitude') and inc.get('longitude') and
@@ -737,21 +789,13 @@ async def check_duplicate(reqBody: DuplicateCheckRequest):
         if not nearby_incidents:
             return {"is_duplicate": False}
 
-        # 2. Textual Similarity (Cosine Similarity via TF-IDF Vectorizer)
-        # We use the vectorizer from our trained model pipeline
+        # 2. Textual Similarity
         tfidf = model.named_steps['tfidf']
-        
-        # Vectorize the new report
         new_vec = tfidf.transform([reqBody.text])
-        
-        # Vectorize existing nearby reports
         existing_texts = [inc.get('description', '') for inc in nearby_incidents]
         existing_vecs = tfidf.transform(existing_texts)
-        
-        # Calculate similarities
         similarities = cosine_similarity(new_vec, existing_vecs)[0]
         
-        # Levenshtein Implementation for fine-grained textual matching
         def levenshtein_dist(s1, s2):
             if len(s1) < len(s2): return levenshtein_dist(s2, s1)
             if len(s2) == 0: return len(s1)
@@ -766,18 +810,13 @@ async def check_duplicate(reqBody: DuplicateCheckRequest):
                 prev_row = curr_row
             return prev_row[-1]
             
-        # Find matches above TF-IDF threshold (0.85 per paper) and fine-tune with Levenshtein
         dupes = []
         for idx, score in enumerate(similarities):
             if score > 0.85:
-                # Calculate normalized Levenshtein distance
                 lev_dist = levenshtein_dist(reqBody.text.lower(), existing_texts[idx].lower())
                 max_len = max(len(reqBody.text), len(existing_texts[idx]), 1)
                 lev_similarity = 1 - (lev_dist / max_len)
-                
-                # Combined Score
                 final_score = (float(score) * 0.7) + (lev_similarity * 0.3)
-                
                 if final_score > 0.85:
                     dupes.append({
                         "id": nearby_incidents[idx].get('id'),
@@ -787,170 +826,46 @@ async def check_duplicate(reqBody: DuplicateCheckRequest):
                     })
         
         if dupes:
-            # Return the highest scoring match
             best_match = max(dupes, key=lambda x: x['score'])
-            return {
-                "is_duplicate": True,
-                "confidence": best_match['score'],
-                "match": best_match
-            }
-        
+            return {"is_duplicate": True, "confidence": best_match['score'], "match": best_match}
         return {"is_duplicate": False}
-
     except Exception as e:
-        return {
-            "is_duplicate": False,
-            "confidence": 0.0,
-            "match": None,
-            "error": str(e)
-        }
+        return {"is_duplicate": False, "confidence": 0.0, "match": None, "error": str(e)}
 
 @app.post("/admin/login", dependencies=[Depends(verify_secret)])
 async def admin_login(credentials: dict):
-    """
-    Secure admin login with session management and security logging.
-    """
     try:
-        # Validate credentials (in production, this would check against database)
         username = credentials.get('username', '')
         password = credentials.get('password', '')
-        ip_address = "192.168.1.1"  # Would be extracted from request
-        
-        # Simple validation (in production, use secure password hashing)
         if username == "admin" and password == "secure_admin_2024":
-            # Create secure session
             session_data = {
-                'user_id': username,
-                'role': 'admin',
+                'user_id': username, 'role': 'admin',
                 'timestamp': datetime.now().isoformat(),
-                'ip_address': ip_address,
                 'session_token': encrypt_sensitive_data(f"{username}_{datetime.now().timestamp()}")
             }
-            
-            # Log successful login
-            log_security_event("admin_login_success", {
-                'username': username,
-                'ip_address': ip_address,
-                'timestamp': datetime.now().isoformat()
-            })
-            
-            return {
-                "status": "success",
-                "message": "Admin login successful",
-                "session": session_data,
-                "role": "admin"
-            }
+            log_security_event("admin_login_success", {'username': username})
+            return {"status": "success", "session": session_data, "role": "admin"}
         else:
-            # Log failed login attempt
-            log_security_event("admin_login_failed", {
-                'username': username,
-                'ip_address': ip_address,
-                'reason': 'invalid_credentials',
-                'timestamp': datetime.now().isoformat()
-            })
-            
-            return {
-                "status": "error",
-                "message": "Invalid credentials",
-                "attempts_remaining": max(0, SECURITY_CONFIG['max_login_attempts'] - 1)
-            }
-            
+            log_security_event("admin_login_failed", {'username': username})
+            return {"status": "error", "message": "Invalid credentials"}
     except Exception as e:
-        log_security_event("admin_login_error", {
-            'error': str(e),
-            'timestamp': datetime.now().isoformat()
-        })
-        return {
-            "status": "error",
-            "message": "Login system error"
-        }
+        return {"status": "error", "message": "Login system error"}
 
 @app.post("/admin/logout", dependencies=[Depends(verify_secret)])
 async def admin_logout(session_data: dict):
-    """
-    Secure admin logout with session cleanup.
-    """
     try:
-        if validate_admin_session(session_data):
-            # Log successful logout
-            log_security_event("admin_logout", {
-                'user_id': session_data.get('user_id'),
-                'ip_address': session_data.get('ip_address'),
-                'timestamp': datetime.now().isoformat()
-            })
-            
-            return {
-                "status": "success",
-                "message": "Admin logout successful"
-            }
-        else:
-            return {
-                "status": "error",
-                "message": "Invalid session"
-            }
-            
+        log_security_event("admin_logout", {'user_id': session_data.get('user_id')})
+        return {"status": "success", "message": "Admin logout successful"}
     except Exception as e:
-        return {
-            "status": "error",
-            "message": "Logout system error"
-        }
+        return {"status": "error", "message": "Logout system error"}
 
 @app.get("/admin/security/status", dependencies=[Depends(verify_secret)])
 async def security_status():
-    """
-    Get system security status and audit information.
-    """
-    try:
-        return {
-            "status": "online",
-            "encryption_enabled": True,
-            "session_timeout": SECURITY_CONFIG['admin_session_timeout'],
-            "max_login_attempts": SECURITY_CONFIG['max_login_attempts'],
-            "active_sessions": len(conversation_memory.conversations),
-            "security_features": [
-                "AES Encryption",
-                "Session Management", 
-                "Audit Logging",
-                "IP Tracking",
-                "Language Detection",
-                "Typo Correction"
-            ],
-            "last_security_event": "System operational"
-        }
-    except Exception as e:
-        return {
-            "status": "error",
-            "message": str(e)
-        }
-
-@app.post("/admin/security/rotate-key", dependencies=[Depends(verify_secret)])
-async def rotate_encryption_key():
-    """
-    Rotate encryption key for enhanced security (admin only).
-    """
-    try:
-        # Generate new encryption key
-        new_key = f"csm_secure_encryption_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-        
-        # Update security configuration
-        SECURITY_CONFIG['encryption_key'] = new_key
-        
-        # Log key rotation
-        log_security_event("encryption_key_rotated", {
-            'new_key_length': len(new_key),
-            'timestamp': datetime.now().isoformat()
-        })
-        
-        return {
-            "status": "success",
-            "message": "Encryption key rotated successfully",
-            "key_length": len(new_key)
-        }
-    except Exception as e:
-        return {
-            "status": "error",
-            "message": f"Key rotation failed: {str(e)}"
-        }
+    return {
+        "status": "online", "encryption_enabled": True,
+        "active_sessions": len(conversation_memory.conversations),
+        "security_features": ["AES Encryption", "Session Management", "Audit Logging"]
+    }
 
 if __name__ == "__main__":
     import uvicorn

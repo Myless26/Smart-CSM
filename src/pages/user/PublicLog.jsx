@@ -220,7 +220,7 @@ export default function PublicLog() {
                                                 </div>
                                                 <div>
                                                     <h4 className="font-bold text-black text-sm">{incident.type || 'Water Issue'}</h4>
-                                                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mt-0.5">#{incident.id ? incident.id.slice(0, 8) : '00000000'}</p>
+                                                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mt-0.5">#{incident.id ? String(incident.id).slice(0, 8) : '00000000'}</p>
                                                 </div>
                                             </div>
                                             <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border ${getStatusColor(incident.status)}`}>
@@ -272,7 +272,7 @@ export default function PublicLog() {
                             <div className="relative h-32 bg-gradient-to-br from-indigo-500 to-purple-600 p-8 flex justify-between items-start">
                                 <div>
                                     <h3 className="text-2xl font-black text-white tracking-tight leading-none mb-1">{selectedIncident.type || 'Issue Detail'}</h3>
-                                    <p className="text-indigo-100 text-xs font-bold uppercase tracking-widest">Incident Tracking #{selectedIncident.id ? selectedIncident.id.slice(0, 8) : '0000'}</p>
+                                    <p className="text-indigo-100 text-xs font-bold uppercase tracking-widest">Incident Tracking #{selectedIncident.id ? String(selectedIncident.id).slice(0, 8) : '0000'}</p>
                                 </div>
                                 <button onClick={() => setIsModalOpen(false)} className="w-10 h-10 rounded-2xl bg-white/20 text-white flex items-center justify-center hover:bg-white hover:text-indigo-600 transition-all">
                                     <AlertCircle size={20} className="rotate-45" />

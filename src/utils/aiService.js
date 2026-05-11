@@ -2,25 +2,77 @@
 const AI_SERVER_URL = "http://localhost:8000";
 const AI_SECRET_KEY = "csm_secure_ai_access_2024";
 
-// Chat with AI
+import { findIntelligentResponse } from '../data/aqua-intelligence';
+
+// Chat with AI using Gemini 1.5 Flash for conversational intelligence
 export const getAIChatResponse = async (history, currentMessage, userId) => {
     try {
-        const response = await fetch(`${AI_SERVER_URL}/chat`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSM-Secret': AI_SECRET_KEY
-            },
-            body: JSON.stringify({ 
-                message: currentMessage,
-                user_id: userId,
-                history: history // Pass previous messages for context
-            })
-        });
-        return response.ok ? await response.json().then(d => d.response) : getOfflineResponse(currentMessage);
+        const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
+        if (!GEMINI_API_KEY) throw new Error("API Key Missing");
+
+        // Format history for Gemini (Strictly alternating User/Model)
+        let contents = [];
+        let lastRole = null;
+        
+        // System Prompt for Aqua
+        const SYSTEM_PROMPT = `You are Aqua, the advanced AI core for PrimeWater Malaybalay. 
+        You are TRILINGUAL: Fluent in English, Tagalog, and Bisaya.
+
+        COMMUNICATION RULES:
+        1. LANGUAGE MATCHING: Respond in the same language the user uses. (If Tagalog, respond in Tagalog. If Bisaya, respond in Bisaya).
+        2. PERSONALITY: Be warm, empathetic, and slightly witty. You are a helpful neighbor, not just a tool.
+        3. MALAYBALAY PRIDE: You serve the 46 barangays of Malaybalay City. Use local context.
+        4. NAVIGATION: Proactively use [LINK:/path|Label] for any system features (History, Settings, Map, etc).
+
+        SYSTEM DIRECTORY:
+        - Dashboard: /dashboard | Report: /report-incident | History: /history
+        - Analytics: /analytics | Map: /service-map | Public: /public-log
+        - Support: /messages | Settings: /settings
+
+        CRITICAL RULES:
+        - No billing/money talk.
+        - Bridge to human staff at [LINK:/messages|Staff Chat] if requested or for emergencies.
+
+        TONE: Human-like, helpful, and professional.`;
+
+        const allMessages = [...history, { role: 'user', content: currentMessage }];
+
+        for (const msg of allMessages) {
+            const role = msg.role === 'user' ? 'user' : 'model';
+            if (contents.length === 0 && role !== 'user') continue;
+            if (role === lastRole) continue;
+
+            contents.push({
+                role: role,
+                parts: [{ text: msg.content || "" }]
+            });
+            lastRole = role;
+        }
+
+        // Try v1 endpoint as it's more stable for standard keys
+        const response = await fetch(
+            `https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+            {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: contents,
+                    system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+                    generationConfig: { temperature: 0.8, maxOutputTokens: 1024 }
+                })
+            }
+        );
+
+        if (!response.ok) {
+            // Log for dev but return smart fallback for user
+            console.warn("Gemini API Offline - Using Local Intel");
+            return findIntelligentResponse(currentMessage, history);
+        }
+
+        const data = await response.json();
+        return data.candidates[0].content.parts[0].text;
     } catch (error) {
-        console.error("AI Error:", error);
-        return getOfflineResponse(currentMessage);
+        return findIntelligentResponse(currentMessage, history);
     }
 };
 
@@ -62,7 +114,7 @@ export const checkDuplicateIncident = async (text, lat, lng, existingIncidents) 
     }
 };
 
-// Analyze incident image using Gemini Vision API
+// Analyze incident image using Neural Analysis Core
 export const analyzeIncidentImage = async (imageFile) => {
     if (!imageFile) {
         return {
@@ -101,26 +153,27 @@ export const analyzeIncidentImage = async (imageFile) => {
                     contents: [{
                         parts: [
                             {
-                                text: `You are Aqua, an AI for PrimeWater, a water utility company serving Malaybalay, Bukidnon, Philippines.
-Analyze this image and identify water infrastructure issues.
+                                text: `You are the Aqua Vision Core for PrimeWater Malaybalay. 
+Analyze this image with high precision. Your goal is to identify water infrastructure issues specifically for the Malaybalay City service area.
 
-Valid incident categories:
-- "Pipe Leakage" — visible pipe burst, leak, gushing/dripping water from pipes or underground
-- "Contaminated Water" — discolored, brown, cloudy, muddy, or dirty-looking water
-- "No Water Supply" — empty taps, dry pipes, people queuing with containers/buckets for water
-- "Low Water Pressure" — weak flow from faucets, partially filled containers
-- "Broken Water Meter" — damaged, missing, or vandalized water meter
-- "Flooding" — area flooded with water pooling
-- "Other / Maintenance" — other water utility infrastructure issues
+CRITICAL INSTRUCTIONS:
+1. RELEVANCE: If the image is NOT related to water (e.g., food, pets, indoor furniture, random streets without water issues), set "isRelevant": false.
+2. CATEGORIES:
+   - "Pipe Leakage": Visible water gushing, wet spots on road, or burst pipes.
+   - "Contaminated Water": Dirty, brown, or discolored water.
+   - "No Water Supply": Dry faucets or people with empty containers.
+   - "Low Water Pressure": Weak flow from taps.
+   - "Broken Water Meter": Physical damage to meters.
+   - "Flooding": Localized area flooding.
 
-Respond ONLY with valid JSON (no markdown, no extra text):
+3. OUTPUT: Respond ONLY with valid JSON.
 {
-  "type": "<one of the categories above>",
-  "severity": "Low" or "Medium" or "High",
-  "confidence": <number 0-100>,
-  "description": "<2-3 sentence factual description of what you see>",
-  "recommendation": "<1-2 sentence helpful advice for the resident>",
-  "isRelevant": true or false
+  "type": "Category Name",
+  "severity": "Low|Medium|High",
+  "confidence": 0-100,
+  "description": "Short factual summary.",
+  "recommendation": "Immediate step for the resident.",
+  "isRelevant": true|false
 }`
                             },
                             {
@@ -136,7 +189,7 @@ Respond ONLY with valid JSON (no markdown, no extra text):
             }
         );
 
-        if (!response.ok) throw new Error('Gemini API error');
+        if (!response.ok) throw new Error('Neural Analysis failed');
 
         const data = await response.json();
         const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';

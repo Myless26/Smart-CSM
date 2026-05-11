@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, GeoJSON, CircleMarker, Tooltip } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, GeoJSON, CircleMarker, Tooltip, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { supabase } from '../../utils/supabaseClient';
+import { logAuditAction } from '../../utils/auditService';
 import Sidebar from '../../components/Sidebar';
 import DashboardHeader from '../../components/common/DashboardHeader';
 import { getCurrentUser, isAuthenticated } from '../../utils/auth';
@@ -51,6 +52,16 @@ const userIcon = new L.Icon({
 });
 
 
+function MapController({ center, zoom }) {
+    const map = useMap();
+    useEffect(() => {
+        if (center) {
+            map.flyTo(center, zoom || map.getZoom(), { duration: 1.5 });
+        }
+    }, [center, zoom, map]);
+    return null;
+}
+
 export default function IncidentCommandCenter() {
     const [user, setUser] = useState(() => getCurrentUser());
     const [incidents, setIncidents] = useState([]);
@@ -79,6 +90,48 @@ export default function IncidentCommandCenter() {
     const [filterPriority, setFilterPriority] = useState('All');
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedMapIncident, setSelectedMapIncident] = useState(null);
+    const [mapView, setMapView] = useState({ center: defaultCenter, zoom: 13 });
+
+    const panToIncident = (incident) => {
+        if (incident.latitude && incident.longitude) {
+            setMapView({
+                center: [parseFloat(incident.latitude), parseFloat(incident.longitude)],
+                zoom: 16
+            });
+            setSelectedMapIncident(incident.id);
+        }
+    };
+
+    const [isBroadcastModalOpen, setIsBroadcastModalOpen] = useState(false);
+    const [selectedBarangayForBroadcast, setSelectedBarangayForBroadcast] = useState(null);
+    const [broadcastContent, setBroadcastContent] = useState('');
+    const [broadcastTitle, setBroadcastTitle] = useState('Service Advisory');
+    const [broadcastType, setBroadcastType] = useState('Maintenance');
+    const [sendingBroadcast, setSendingBroadcast] = useState(false);
+
+    const handleSendBroadcast = async () => {
+        if (!broadcastContent.trim()) return;
+        setSendingBroadcast(true);
+        try {
+            const { error } = await supabase
+                .from('announcements')
+                .insert([{
+                    title: broadcastTitle,
+                    content: broadcastContent,
+                    type: broadcastType,
+                    target_barangay: selectedBarangayForBroadcast,
+                    is_active: true
+                }]);
+
+            if (error) throw error;
+            setIsBroadcastModalOpen(false);
+            setBroadcastContent('');
+        } catch (err) {
+            console.error('Broadcast error:', err);
+        } finally {
+            setSendingBroadcast(false);
+        }
+    };
 
     useEffect(() => {
         fetchIncidents();
@@ -223,6 +276,17 @@ export default function IncidentCommandCenter() {
                 .eq('id', id);
 
             if (error) throw error;
+            
+            // Audit Log
+            await logAuditAction({
+                action: 'UPDATE_INCIDENT',
+                table: 'incidents',
+                details: `Updated incident #${id.slice(0,8)} status to ${newStatus}`,
+                rawData: { incident_id: id, new_status: newStatus },
+                severity: newStatus === 'Resolved' ? 'low' : 'medium',
+                category: 'incident'
+            });
+
             fetchIncidents();
         } catch (err) {
             console.error('Error updating status:', err);
@@ -357,11 +421,21 @@ export default function IncidentCommandCenter() {
                                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                             />
+                            <MapController center={mapView.center} zoom={mapView.zoom} />
 
                             {barangays && (
                                 <GeoJSON
                                     key={`geojson-${incidents.length}`}
                                     data={barangays}
+                                    onEachFeature={(feature, layer) => {
+                                        layer.on({
+                                            click: (e) => {
+                                                L.DomEvent.stopPropagation(e);
+                                                setSelectedBarangayForBroadcast(feature.properties.name);
+                                                setIsBroadcastModalOpen(true);
+                                            }
+                                        });
+                                    }}
                                     style={(feature) => {
                                         const hasActive = incidents.some(i =>
                                             i.status !== 'Resolved' &&
@@ -384,11 +458,11 @@ export default function IncidentCommandCenter() {
                                     key={`heatmap-${index}`}
                                     center={[point.lat, point.lng]}
                                     radius={300 + (point.intensity * 200)}
-                                    fillColor={point.severity === 'High' ? '#dc2626' :
-                                        point.severity === 'Medium' ? '#f59e0b' : '#3b82f6'}
+                                    fillColor={point.severity === 'High' ? '#ef4444' :
+                                        point.severity === 'Medium' ? '#f97316' : '#facc15'}
                                     fillOpacity={point.intensity * 0.3}
-                                    color={point.severity === 'High' ? '#dc2626' :
-                                        point.severity === 'Medium' ? '#f59e0b' : '#3b82f6'}
+                                    color={point.severity === 'High' ? '#ef4444' :
+                                        point.severity === 'Medium' ? '#f97316' : '#facc15'}
                                     weight={1}
                                     opacity={point.intensity * 0.5}
                                 >
@@ -412,17 +486,17 @@ export default function IncidentCommandCenter() {
                                         <div className="min-w-[240px] p-1">
                                             <div className="flex justify-between items-start mb-2">
                                                 <h4 className="font-black text-slate-800 text-base m-0 leading-tight">{incident.type}</h4>
-                                                <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase ${incident.severity === 'High' ? 'bg-rose-100 text-rose-600' :
-                                                    incident.severity === 'Medium' ? 'bg-amber-100 text-amber-600' : 'bg-blue-100 text-blue-600'
+                                                <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase ${incident.severity === 'High' ? 'bg-rose-600 text-white shadow-lg shadow-rose-500/20' :
+                                                    incident.severity === 'Medium' ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/20' : 'bg-yellow-400 text-slate-900 shadow-lg shadow-yellow-500/20'
                                                     }`}>
                                                     {incident.severity}
                                                 </span>
                                             </div>
                                             <p className="text-[10px] text-slate-400 font-bold mb-3">{incident.location}</p>
 
-                                            <div className="flex gap-2 mt-4">
+                                            <div className="flex flex-col gap-2 mt-4">
                                                 {incident.status !== 'Resolved' && (
-                                                    <>
+                                                    <div className="flex gap-2">
                                                         <button
                                                             onClick={() => handleUpdateStatus(incident.id, 'Dispatched')}
                                                             className="flex-1 py-2 bg-blue-600 text-white rounded-lg text-[10px] font-black uppercase tracking-wider hover:bg-blue-700 transition-colors"
@@ -435,8 +509,20 @@ export default function IncidentCommandCenter() {
                                                         >
                                                             Resolve
                                                         </button>
-                                                    </>
+                                                    </div>
                                                 )}
+                                                <button
+                                                    onClick={() => {
+                                                        const barangayName = incident.location?.split(',')[0] || 'Unknown';
+                                                        setSelectedBarangayForBroadcast(barangayName);
+                                                        setBroadcastTitle(`Service Advisory: ${incident.type}`);
+                                                        setBroadcastContent(`Notice to residents of ${barangayName}: We are currently attending to a ${incident.type} in your area. Expect possible service interruptions.`);
+                                                        setIsBroadcastModalOpen(true);
+                                                    }}
+                                                    className="w-full py-2 bg-slate-900 text-white rounded-lg text-[10px] font-black uppercase tracking-wider hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
+                                                >
+                                                    <AlertTriangle size={12} className="text-amber-400" /> Broadcast Advisory
+                                                </button>
                                             </div>
                                         </div>
                                     </Popup>
@@ -487,10 +573,14 @@ export default function IncidentCommandCenter() {
                                 filteredIncidents.map(incident => (
                                     <div
                                         key={incident.id}
-                                        className="p-4 rounded-2xl border border-slate-100 hover:border-blue-200 transition-all group hover:shadow-xl hover:shadow-blue-500/5 cursor-pointer bg-white"
+                                        onClick={() => panToIncident(incident)}
+                                        className={`p-4 rounded-2xl border transition-all group cursor-pointer ${selectedMapIncident === incident.id ? 'border-blue-500 bg-blue-50/30 ring-2 ring-blue-500/10' : 'border-slate-100 bg-white hover:border-blue-200 hover:shadow-xl hover:shadow-blue-500/5'}`}
                                     >
                                         <div className="flex justify-between items-start mb-2">
-                                            <span className={`px-2 py-0.5 rounded-md text-[8px] font-black uppercase ${incident.severity === 'High' ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-slate-500'
+                                            <span className={`px-2 py-0.5 rounded-md text-[8px] font-black uppercase ${
+                                                incident.severity === 'High' ? 'bg-rose-600 text-white animate-pulse' : 
+                                                incident.severity === 'Medium' ? 'bg-orange-500 text-white' : 
+                                                'bg-yellow-400 text-slate-900'
                                                 }`}>
                                                 {incident.severity} Priority
                                             </span>
@@ -519,7 +609,74 @@ export default function IncidentCommandCenter() {
                         </div>
                     </div>
                 </div>
+
+                {/* Broadcast Modal */}
+                {isBroadcastModalOpen && (
+                    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-6 bg-slate-900/60 backdrop-blur-md">
+                        <div className="bg-white w-full max-w-lg rounded-[40px] shadow-2xl overflow-hidden animate-slide-up">
+                            <div className="p-10">
+                                <div className="flex items-center justify-between mb-8">
+                                    <div>
+                                        <h3 className="text-2xl font-black text-slate-800 tracking-tight">Area Broadcast</h3>
+                                        <p className="text-slate-400 font-bold text-xs uppercase tracking-widest mt-1">Targeting: {selectedBarangayForBroadcast || 'All Areas'}</p>
+                                    </div>
+                                    <button onClick={() => setIsBroadcastModalOpen(false)} className="p-3 bg-slate-50 text-slate-400 hover:text-slate-800 rounded-2xl transition-all">
+                                        <X size={20} />
+                                    </button>
+                                </div>
+
+                                <div className="space-y-6">
+                                    <div className="space-y-2">
+                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Advisory Title</label>
+                                        <input
+                                            type="text"
+                                            value={broadcastTitle}
+                                            onChange={(e) => setBroadcastTitle(e.target.value)}
+                                            className="w-full h-14 px-6 rounded-2xl bg-slate-50 border border-slate-100 font-bold text-slate-700 outline-none focus:bg-white focus:border-blue-500 transition-all"
+                                        />
+                                    </div>
+
+                                    <div className="grid grid-cols-3 gap-3">
+                                        {['Maintenance', 'Emergency', 'System'].map(t => (
+                                            <button
+                                                key={t}
+                                                onClick={() => setBroadcastType(t)}
+                                                className={`py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${broadcastType === t ? 'bg-slate-900 text-white shadow-lg' : 'bg-slate-50 text-slate-400 hover:bg-slate-100'}`}
+                                            >
+                                                {t}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    <div className="space-y-2">
+                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Message Content</label>
+                                        <textarea
+                                            rows="4"
+                                            value={broadcastContent}
+                                            onChange={(e) => setBroadcastContent(e.target.value)}
+                                            placeholder="Write your area-specific advisory..."
+                                            className="w-full p-6 rounded-[30px] bg-slate-50 border border-slate-100 font-bold text-slate-700 outline-none focus:bg-white focus:border-blue-500 transition-all resize-none"
+                                        ></textarea>
+                                    </div>
+
+                                    <button
+                                        onClick={handleSendBroadcast}
+                                        disabled={sendingBroadcast || !broadcastContent.trim()}
+                                        className="w-full h-16 bg-blue-600 text-white rounded-[24px] font-black text-sm uppercase tracking-widest shadow-2xl shadow-blue-500/20 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:hover:scale-100"
+                                    >
+                                        {sendingBroadcast ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : <><AlertTriangle size={18} /> Send Area Broadcast</>}
+                                    </button>
+                                    <p className="text-center text-[10px] text-slate-400 font-bold">This message will only be visible to residents of {selectedBarangayForBroadcast}.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </main>
         </div>
     );
 }
+
+const X = ({ size }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+);

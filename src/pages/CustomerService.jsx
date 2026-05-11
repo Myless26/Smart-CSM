@@ -69,7 +69,7 @@ export default function CustomerService() {
                     <div className="space-y-4">
                         {[
                             { q: "How do I report a water leak?", a: "You can report leaks instantly through our mobile app or by calling our hotline. For faster service, please provide the exact location and a photo if possible." },
-                            { q: "Where can I pay my bill?", a: "Bills can be paid via the PrimeWater app, GCash, PayMaya, or at any authorized payment center nationwide." },
+                            { q: "How can I request water quality testing?", a: "If you notice discoloration or unusual odor, please report it via the 'Report Incident' tab. Our lab team will schedule a site visit for testing." },
                             { q: "My water is discolored, what should I do?", a: "Run your tap for 3-5 minutes. If discoloration persists, please contact us immediately for water quality testing." }
                         ].map((faq, i) => (
                             <div key={i} className="bg-white p-6 rounded-2xl border border-slate-200 hover:border-blue-300 transition-colors">
@@ -98,7 +98,7 @@ export default function CustomerService() {
                             </div>
                             <p className="text-sm text-slate-500 mt-4 leading-relaxed">
                                 Our main headquarters serves as the central hub for all water service operations in the province.
-                                Visit us for billing inquiries, new connection applications, and other water-related services.
+                                Visit us for technical assistance, new connection applications, and other water-related services.
                             </p>
                         </div>
                     </div>

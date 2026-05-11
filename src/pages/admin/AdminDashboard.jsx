@@ -4,6 +4,8 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import Sidebar from '../../components/Sidebar';
 import { getCurrentUser, isAuthenticated, updateUserProfile, sendPasswordResetEmail } from '../../utils/auth';
 import { supabase } from '../../utils/supabaseClient';
+import { logAuditAction } from '../../utils/auditService';
+import { createClient } from '@supabase/supabase-js';
 import AdminAnalytics from '../../components/admin/AdminAnalytics';
 import DashboardHeader from '../../components/common/DashboardHeader';
 import {
@@ -34,7 +36,11 @@ import {
     Bot,
     Copy,
     Download,
-    ImageOff
+    ImageOff,
+    Shield,
+    Plus,
+    Eye,
+    EyeOff
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { SkeletonCard, SkeletonCircle, SkeletonText } from '../../components/SkeletonLoader';
@@ -72,10 +78,11 @@ export default function AdminDashboard() {
     const [allIncidents, setAllIncidents] = useState([]); // For Analytics
     const [users, setUsers] = useState([]);
     // Tabs: analytics, incidents, users, support, system
-    const [currentTab, setCurrentTab] = useState('incidents');
+    const [currentTab, setCurrentTab] = useState('analytics');
     const [supportTickets, setSupportTickets] = useState([]);
     const [loading, setLoading] = useState(true);
     const [selectedIncident, setSelectedIncident] = useState(null);
+    const [lightboxImage, setLightboxImage] = useState(null);
     const [page, setPage] = useState(0);
     const [userPage, setUserPage] = useState(0);
     const [supportPage, setSupportPage] = useState(0);
@@ -128,7 +135,9 @@ export default function AdminDashboard() {
     const [incidentFilter, setIncidentFilter] = useState('Active'); // 'Active' | 'History'
     const [residentSearchQuery, setResidentSearchQuery] = useState('');
     const [isResidentDropdownOpen, setIsResidentDropdownOpen] = useState(false);
-
+    const [isCreateAdminModalOpen, setIsCreateAdminModalOpen] = useState(false);
+    const [newAdminForm, setNewAdminForm] = useState({ fullName: '', email: '', password: '', confirmPassword: '' });
+    const [showAdminPassword, setShowAdminPassword] = useState(false);
     const navigate = useNavigate();
     const location = useLocation();
     const { language } = usePreferences() || { language: 'EN' };
@@ -316,6 +325,16 @@ export default function AdminDashboard() {
                 .insert([dbPayload]);
 
             if (error) throw error;
+            
+            // Audit Log
+            await logAuditAction({
+                action: 'CREATE_BROADCAST',
+                table: 'announcements',
+                details: `Published advisory: ${dbPayload.title} (${dbPayload.type})`,
+                rawData: dbPayload,
+                severity: dbPayload.type === 'Emergency' ? 'high' : 'medium',
+                category: 'broadcast'
+            });
 
             let successMessage = 'Announcement published successfully!';
 
@@ -467,6 +486,17 @@ export default function AdminDashboard() {
                 .eq('id', selectedIncident.id);
 
             if (error) throw error;
+            
+            // Audit Log
+            await logAuditAction({
+                action: 'UPDATE_INCIDENT',
+                table: 'incidents',
+                details: `Updated incident #${selectedIncident.id.slice(0,8)} status to ${status}`,
+                rawData: { incident_id: selectedIncident.id, old_status: selectedIncident.status, new_status: status },
+                severity: status === 'Resolved' ? 'low' : 'medium',
+                category: 'incident'
+            });
+
             setIncidents(incidents.map(i => i.id === selectedIncident.id ? { ...i, status } : i));
             setSelectedIncident({ ...selectedIncident, status });
 
@@ -539,6 +569,16 @@ export default function AdminDashboard() {
                 .eq('id', id);
 
             if (error) throw error;
+            
+            // Audit Log
+            await logAuditAction({
+                action: 'UPDATE_TICKET',
+                table: 'support_tickets',
+                details: `Resolved support ticket ID: ${id}`,
+                rawData: { ticket_id: id, new_status: 'Resolved' },
+                severity: 'low',
+                category: 'support'
+            });
 
             setSupportTickets(supportTickets.map(t => t.id === id ? { ...t, status: 'Resolved' } : t));
             setNotification({ type: 'success', message: 'Ticket marked as resolved' });
@@ -736,10 +776,9 @@ export default function AdminDashboard() {
                         <div className="flex flex-wrap gap-2 p-1.5 bg-white/50 backdrop-blur-md rounded-[24px] border border-white/30 shadow-sm mb-8 w-fit">
                             {[
                                 { id: 'analytics', label: t('analytics'), icon: <BarChart3 size={16} />, color: 'blue' },
-                                { id: 'incidents', label: t('incidents'), icon: <AlertCircle size={16} />, color: 'rose' },
-                                { id: 'users', label: t('residents_tab'), icon: <Users size={16} />, color: 'indigo' },
                                 { id: 'support', label: t('live_support'), icon: <MessageSquare size={16} />, color: 'emerald' },
                                 { id: 'advisories', label: t('advisories'), icon: <Zap size={16} />, color: 'purple' },
+                                { id: 'staff', label: 'Staff Management', icon: <Shield size={16} />, color: 'slate' },
                             ].map((tab) => (
 
                                 <button
@@ -878,8 +917,12 @@ export default function AdminDashboard() {
                                                         return (
                                                             <div key={incident.id} onClick={() => setSelectedIncident(incident)} className={`p-4 border-2 rounded-xl cursor-pointer flex justify-between items-center group transition-all ${borderClass} ${sla.isOverdue ? 'animate-pulse' : 'hover:shadow-lg'}`}>
                                                                 <div className="flex items-center gap-4">
-                                                                    <div className={`w-12 h-12 rounded-lg flex items-center justify-center text-white font-bold relative ${incident.status === 'Resolved' ? 'bg-emerald-500' : sla.isOverdue ? 'bg-rose-600' : sla.percentageUsed > 80 ? 'bg-orange-500' : 'bg-blue-500'}`}>
-                                                                        {incident.type[0]}
+                                                                    <div className={`w-12 h-12 rounded-lg flex items-center justify-center text-white font-bold relative overflow-hidden ${incident.status === 'Resolved' ? 'bg-emerald-500' : sla.isOverdue ? 'bg-rose-600' : sla.percentageUsed > 80 ? 'bg-orange-500' : 'bg-blue-500'}`}>
+                                                                        {incident.evidence_url ? (
+                                                                            <img src={incident.evidence_url} className="w-full h-full object-cover" alt="Thumb" />
+                                                                        ) : (
+                                                                            incident.type[0]
+                                                                        )}
                                                                         {sla.isOverdue && <span className="absolute -top-2 -right-2 flex h-4 w-4">
                                                                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
                                                                             <span className="relative inline-flex rounded-full h-4 w-4 bg-rose-500 border-2 border-white"></span>
@@ -887,9 +930,10 @@ export default function AdminDashboard() {
                                                                     </div>
                                                                     <div className="flex-1">
                                                                         <div className="flex items-center gap-2">
-                                                                            <h4 className={`font-bold ${sla.isOverdue ? 'text-rose-700' : sla.percentageUsed > 80 ? 'text-orange-700' : 'text-slate-800'}`}>{incident.type}</h4>
+                                                                            <h4 className={`font-bold ${sla.isOverdue ? 'text-rose-700' : incident.severity === 'High' ? 'text-rose-600' : incident.severity === 'Medium' ? 'text-orange-600' : 'text-slate-800'}`}>{incident.type}</h4>
                                                                             {sla.isOverdue && <span className="text-[9px] font-black uppercase tracking-widest bg-rose-200 text-rose-700 px-2 py-0.5 rounded-md animate-pulse">{t('overdue')}</span>}
-                                                                            {sla.percentageUsed > 80 && !sla.isOverdue && <span className="text-[9px] font-black uppercase tracking-widest bg-orange-200 text-orange-700 px-2 py-0.5 rounded-md">{t('warning')}</span>}
+                                                                            {incident.severity === 'High' && !sla.isOverdue && <span className="text-[9px] font-black uppercase tracking-widest bg-rose-100 text-rose-600 px-2 py-0.5 rounded-md">Priority</span>}
+                                                                            {incident.severity === 'Medium' && !sla.isOverdue && <span className="text-[9px] font-black uppercase tracking-widest bg-orange-100 text-orange-600 px-2 py-0.5 rounded-md">Medium</span>}
                                                                         </div>
                                                                         <p className="text-xs text-slate-500">{incident.user_name} • {new Date(incident.created_at).toLocaleDateString()}</p>
 
@@ -917,8 +961,12 @@ export default function AdminDashboard() {
                                                                     <span className={`text-xs font-bold uppercase px-3 py-1 rounded-full border ${sla.isOverdue ? 'bg-rose-100 text-rose-700 border-rose-200' : sla.percentageUsed > 80 ? 'bg-orange-100 text-orange-700 border-orange-200' : 'bg-slate-100 text-slate-700 border-slate-200'}`}>
                                                                         {incident.status}
                                                                     </span>
-                                                                    <span className={`text-xs font-bold uppercase px-2 py-1 rounded ${incident.urgency === 'critical' ? 'bg-red-100 text-red-700' : incident.urgency === 'high' ? 'bg-orange-100 text-orange-700' : incident.urgency === 'medium' ? 'bg-yellow-100 text-yellow-700' : 'bg-blue-100 text-blue-700'}`}>
-                                                                        {incident.urgency}
+                                                                    <span className={`text-xs font-bold uppercase px-3 py-1 rounded-full border ${
+                                                                        incident.severity === 'High' ? 'bg-rose-600 text-white border-rose-500 shadow-sm' : 
+                                                                        incident.severity === 'Medium' ? 'bg-orange-500 text-white border-orange-400' : 
+                                                                        'bg-yellow-400 text-slate-900 border-yellow-300'
+                                                                    }`}>
+                                                                        {incident.severity}
                                                                     </span>
                                                                 </div>
                                                             </div>
@@ -1179,6 +1227,103 @@ export default function AdminDashboard() {
                                 )
                             }
 
+                            {/* --- STAFF MANAGEMENT TAB --- */}
+                            {
+                                currentTab === 'staff' && (
+                                    <div className="bg-white rounded-3xl p-8 border border-slate-100 shadow-sm animate-fade-in">
+                                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
+                                            <div>
+                                                <h2 className="text-2xl font-black text-slate-800 tracking-tight">Staff Management</h2>
+                                                <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">Control system access & promote administrators</p>
+                                            </div>
+                                            <div className="bg-slate-50 border border-slate-100 rounded-3xl p-5 flex items-center gap-4">
+                                                <div className="w-12 h-12 bg-slate-900 text-white rounded-2xl flex items-center justify-center font-black text-xl shadow-lg shadow-slate-200">
+                                                    {userStats.admins}
+                                                </div>
+                                                <div>
+                                                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Active Staff</p>
+                                                    <p className="text-sm font-black text-slate-800">Admin Authority Accounts</p>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+                                            {/* Promotion Section */}
+                                            <div className="lg:col-span-4 space-y-6">
+                                                <div className="p-8 bg-slate-50/50 rounded-[2.5rem] border border-slate-100 shadow-inner relative z-20">
+                                                    <button 
+                                                        onClick={() => setIsCreateAdminModalOpen(true)}
+                                                        className="w-12 h-12 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl flex items-center justify-center mb-6 shadow-xl shadow-blue-200 transition-colors cursor-pointer"
+                                                        title="Create Admin"
+                                                    >
+                                                        <Plus size={24} />
+                                                    </button>
+                                                    <h3 className="text-lg font-black text-slate-800 tracking-tight mb-2">Create New Admin</h3>
+                                                    <p className="text-xs text-slate-500 font-bold mb-8 leading-relaxed">Create a completely new administrator account directly from the dashboard.</p>
+                                                    
+                                                    <button 
+                                                        onClick={() => setIsCreateAdminModalOpen(true)}
+                                                        className="w-full h-16 bg-white border border-slate-200 hover:border-blue-500 rounded-[20px] shadow-sm flex items-center justify-between px-6 group transition-all"
+                                                    >
+                                                        <span className="text-sm font-bold text-slate-400 group-hover:text-blue-600 transition-colors">Setup new admin account...</span>
+                                                        <div className="w-8 h-8 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                                                            <ArrowRight size={16} />
+                                                        </div>
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            {/* Admin List Section */}
+                                            <div className="lg:col-span-8">
+                                                <div className="bg-slate-50/30 rounded-[3rem] border border-slate-100 p-10 h-full">
+                                                    <div className="flex items-center justify-between mb-8">
+                                                        <h3 className="text-sm font-black text-slate-800 uppercase tracking-[0.2em]">Authorized Personnel</h3>
+                                                        <span className="px-3 py-1 bg-white border border-slate-100 rounded-full text-[10px] font-black text-slate-400 uppercase">{userStats.admins} Admins</span>
+                                                    </div>
+                                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                        {users.filter(u => u.role === 'admin').map(admin => (
+                                                            <div key={admin.id} className="bg-white p-6 rounded-[2rem] border border-slate-50 flex items-center justify-between group hover:border-blue-200 hover:shadow-xl hover:shadow-blue-500/5 transition-all">
+                                                                <div className="flex items-center gap-5">
+                                                                    <div className="w-14 h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center font-black text-xl shadow-lg shadow-slate-200 group-hover:bg-blue-600 transition-colors">
+                                                                        {(admin.full_name || '?')[0]}
+                                                                    </div>
+                                                                    <div className="min-w-0">
+                                                                        <h4 className="font-black text-slate-800 truncate pr-2 flex items-center gap-2">
+                                                                            {admin.full_name} 
+                                                                            {admin.id === user.id && <Shield size={12} className="text-blue-500" />}
+                                                                        </h4>
+                                                                        <p className="text-[10px] font-bold text-slate-400 truncate">{admin.email}</p>
+                                                                    </div>
+                                                                </div>
+                                                                {admin.id !== user.id && (
+                                                                    <button 
+                                                                        onClick={async () => {
+                                                                            if (!window.confirm(`Revoke admin access for ${admin.full_name}?`)) return;
+                                                                            try {
+                                                                                const { error } = await supabase.from('profiles').update({ role: 'customer' }).eq('id', admin.id);
+                                                                                if (error) throw error;
+                                                                                setNotification({ type: 'success', message: 'Staff authority revoked' });
+                                                                                fetchUsers();
+                                                                            } catch (err) {
+                                                                                setNotification({ type: 'error', message: 'Failed to demote staff' });
+                                                                            }
+                                                                        }}
+                                                                        className="p-3 text-slate-200 hover:text-rose-600 hover:bg-rose-50 rounded-2xl transition-all opacity-0 group-hover:opacity-100"
+                                                                        title="Revoke Authority"
+                                                                    >
+                                                                        <Trash2 size={22} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )
+                            }
+
                         </div> {/* end min-h-[500px] */}
                     </div> {/* end flex-1 overflow-hidden */}
                 </div> {/* end flex flex-col lg:flex-row gap-8 */}
@@ -1198,7 +1343,7 @@ export default function AdminDashboard() {
                                                 src={selectedIncident.evidence_url} 
                                                 className="w-full h-full object-contain transition-transform duration-700 group-hover:scale-105" 
                                                 alt="Incident" 
-                                                onClick={() => window.open(selectedIncident.evidence_url, '_blank')}
+                                                onClick={() => setLightboxImage(selectedIncident.evidence_url)}
                                                 style={{ cursor: 'zoom-in' }}
                                                 title="View Full Resolution"
                                             />
@@ -1376,6 +1521,31 @@ export default function AdminDashboard() {
                         </div>
                     )
                 }
+
+                {/* --- FULLSCREEN LIGHTBOX --- */}
+                <AnimatePresence>
+                    {lightboxImage && (
+                        <motion.div 
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="fixed inset-0 z-[200] bg-slate-900/95 backdrop-blur-xl flex items-center justify-center p-4"
+                            onClick={() => setLightboxImage(null)}
+                        >
+                            <button className="absolute top-8 right-8 text-white/50 hover:text-white transition-colors">
+                                <AlertCircle size={32} className="rotate-45" />
+                            </button>
+                            <motion.img 
+                                initial={{ scale: 0.9, y: 20 }}
+                                animate={{ scale: 1, y: 0 }}
+                                exit={{ scale: 0.9, y: 20 }}
+                                src={lightboxImage} 
+                                className="max-w-full max-h-[90vh] rounded-3xl shadow-2xl border-4 border-white/10"
+                                onClick={(e) => e.stopPropagation()}
+                            />
+                        </motion.div>
+                    )}
+                </AnimatePresence>
 
 
                 {/* Notification Toast */}
@@ -1726,6 +1896,112 @@ export default function AdminDashboard() {
                 user={user}
                 onUpdate={handleUpdateProfile}
             />
+
+            {/* Create Admin Modal */}
+            {isCreateAdminModalOpen && (
+                <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-md">
+                    <div className="bg-white rounded-[2rem] p-8 max-w-md w-full shadow-2xl relative animate-fade-in">
+                        <button onClick={() => setIsCreateAdminModalOpen(false)} className="absolute top-6 right-6 text-slate-400 hover:text-slate-800 transition-colors">
+                            <X size={24} />
+                        </button>
+                        <div className="w-16 h-16 bg-blue-600 text-white rounded-2xl flex items-center justify-center mb-6 shadow-xl shadow-blue-200">
+                            <Shield size={32} />
+                        </div>
+                        <h2 className="text-2xl font-black text-slate-800 tracking-tight mb-2">Create Administrator</h2>
+                        <p className="text-xs text-slate-500 font-bold mb-8">Setup a new admin account. They will be able to log in immediately.</p>
+                        
+                        <div className="space-y-4">
+                            <div>
+                                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block mb-2">Full Name</label>
+                                <input 
+                                    type="text"
+                                    value={newAdminForm.fullName}
+                                    onChange={e => setNewAdminForm({...newAdminForm, fullName: e.target.value})}
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold focus:border-blue-500 outline-none"
+                                />
+                            </div>
+                            <div>
+                                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block mb-2">Email Address</label>
+                                <input 
+                                    type="email"
+                                    value={newAdminForm.email}
+                                    onChange={e => setNewAdminForm({...newAdminForm, email: e.target.value})}
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold focus:border-blue-500 outline-none"
+                                />
+                            </div>
+                            <div>
+                                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block mb-2">Password</label>
+                                <div className="relative">
+                                    <input 
+                                        type={showAdminPassword ? "text" : "password"}
+                                        value={newAdminForm.password}
+                                        onChange={e => setNewAdminForm({...newAdminForm, password: e.target.value})}
+                                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 pr-12 text-sm font-bold focus:border-blue-500 outline-none"
+                                    />
+                                    <button 
+                                        onClick={() => setShowAdminPassword(!showAdminPassword)}
+                                        className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-blue-600 transition-colors"
+                                    >
+                                        {showAdminPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <button 
+                                onClick={async () => {
+                                    if (!newAdminForm.email || !newAdminForm.password || !newAdminForm.fullName) {
+                                        setNotification({ type: 'error', message: 'Please fill all fields' });
+                                        return;
+                                    }
+                                    try {
+                                        const tempSupabase = createClient(
+                                            import.meta.env.VITE_SUPABASE_URL,
+                                            import.meta.env.VITE_SUPABASE_ANON_KEY,
+                                            { auth: { persistSession: false, autoRefreshToken: false } }
+                                        );
+                                        
+                                        const { data, error } = await tempSupabase.auth.signUp({
+                                            email: newAdminForm.email,
+                                            password: newAdminForm.password,
+                                            options: {
+                                                data: {
+                                                    full_name: newAdminForm.fullName,
+                                                    role: 'admin'
+                                                }
+                                            }
+                                        });
+                                        if (error) throw error;
+                                        
+                                        if (data.user) {
+                                            await supabase.from('profiles').update({ role: 'admin' }).eq('id', data.user.id);
+                                            
+                                            // Audit Log
+                                            await logAuditAction({
+                                                action: 'CREATE_ADMIN',
+                                                table: 'profiles',
+                                                details: `Created new administrator account for ${newAdminForm.fullName} (${newAdminForm.email})`,
+                                                rawData: { target_email: newAdminForm.email, target_name: newAdminForm.fullName, target_id: data.user.id },
+                                                severity: 'high',
+                                                category: 'security'
+                                            });
+                                        }
+                                        
+                                        setNotification({ type: 'success', message: 'Admin account created!' });
+                                        setIsCreateAdminModalOpen(false);
+                                        setNewAdminForm({ fullName: '', email: '', password: '', confirmPassword: '' });
+                                        fetchUsers();
+                                    } catch(err) {
+                                        setNotification({ type: 'error', message: err.message || 'Failed to create admin' });
+                                    }
+                                }}
+                                className="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl py-4 font-black uppercase tracking-widest text-xs transition-colors"
+                            >
+                                Create Account
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Notification Toast */}
             {

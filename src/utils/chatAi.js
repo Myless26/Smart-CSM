@@ -16,8 +16,8 @@ const KNOWLEDGE_BASE = [
         severity: 'Medium'
     },
     {
-        keywords: ['bill', 'payment', 'amount', 'pay'],
-        advice: "Aqua suggests: You can view your current balance and payment history in the 'Billing' section of your dashboard. We accept GCash and major bank transfers.",
+        keywords: ['history', 'previous', 'records', 'past'],
+        advice: "Aqua suggests: You can track the progress of all your previous reports in the 'History' tab of your dashboard.",
         severity: 'Low'
     },
     {

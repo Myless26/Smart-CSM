@@ -119,14 +119,6 @@ export default function DashboardHeader({
                             <ChevronDown size={16} className="text-slate-500 group-hover:text-blue-600 transition-colors" />
                         </div>
 
-                        {/* Settings Button */}
-                        <Link
-                            to={user.role === 'admin' ? '/admin/config' : '/settings'}
-                            className="icon-btn w-14 h-14 relative bg-slate-100 text-slate-500 border border-slate-200 rounded-2xl shadow-lg hover:bg-white hover:text-blue-600 hover:scale-110 active:scale-95 transition-all flex items-center justify-center group"
-                            title="Settings"
-                        >
-                            <Settings size={22} className="group-hover:rotate-90 transition-transform duration-500" />
-                        </Link>
 
                         {/* Notification Bell */}
                         <div className="relative" ref={notificationRef}>
@@ -200,12 +192,12 @@ export default function DashboardHeader({
                     </div>
 
                     {/* Global Search - RIGHT */}
-                    <div className="search-bar hidden md:flex flex-1 max-w-xl h-14 px-6 bg-white rounded-2xl border border-slate-200 shadow-lg shadow-blue-900/5 group focus-within:ring-2 focus-within:ring-blue-600/20 transition-all">
+                    <div className="search-bar hidden md:flex flex-1 max-w-xl h-14 px-6 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-lg shadow-blue-900/5 group focus-within:ring-2 focus-within:ring-blue-600/20 transition-all">
                         <Search size={20} className="text-slate-400 group-focus-within:text-blue-600 transition-colors self-center" />
                         <input
                             type="text"
                             placeholder={placeholder || t('searchPlace')}
-                            className="search-input ml-4 font-bold text-slate-700 placeholder:text-slate-400 outline-none w-full bg-transparent"
+                            className="search-input ml-4 font-bold text-slate-700 dark:text-slate-200 placeholder:text-slate-400 outline-none w-full bg-transparent"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
@@ -226,8 +218,8 @@ export default function DashboardHeader({
                             </div>
                         )}
                         <div className="min-w-0">
-                            <h2 className="text-xl sm:text-3xl font-black text-slate-800 tracking-tight leading-none mb-1 sm:mb-2 truncate">{title}</h2>
-                            <p className="text-[10px] sm:text-sm text-slate-500 font-bold uppercase tracking-widest truncate">{subtitle}</p>
+                            <h2 className="text-xl sm:text-3xl font-black text-slate-800 dark:text-white tracking-tight leading-none mb-1 sm:mb-2 truncate">{title}</h2>
+                            <p className="text-[10px] sm:text-sm text-slate-500 dark:text-slate-400 font-bold uppercase tracking-widest truncate">{subtitle}</p>
                         </div>
                     </div>
                 )}

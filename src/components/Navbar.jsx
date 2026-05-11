@@ -30,25 +30,21 @@ export default function Navbar() {
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
-    setLogoutProgress(30);
+    setLogoutProgress(0);
     
-    // Simulate initial network latency
-    const interval = setInterval(() => {
-        setLogoutProgress(prev => Math.min(prev + 10, 80));
-    }, 100);
-
-    await logoutUser();
-    clearInterval(interval);
-    
-    setLogoutProgress(100);
-    setUser(null);
-    
-    // Allow progress bar to finish animation
+    // Fill progress bar over 3 seconds via CSS transition
     setTimeout(() => {
-        setIsLoggingOut(false);
-        setLogoutProgress(0);
-        navigate('/login');
-    }, 400);
+      setLogoutProgress(100);
+    }, 50);
+
+    // After 3 seconds, clear session and redirect
+    setTimeout(async () => {
+      await logoutUser();
+      setIsLoggingOut(false);
+      setLogoutProgress(0);
+      setUser(null);
+      navigate('/login');
+    }, 3300);
   };
 
   const isActive = (path) => {
@@ -95,7 +91,7 @@ export default function Navbar() {
     {isLoggingOut && (
         <div className="fixed top-0 left-0 w-full h-1 z-[1000] bg-slate-100 overflow-hidden">
             <div 
-                className="h-full bg-blue-600 transition-all duration-200 ease-out shadow-[0_0_10px_#2563eb]" 
+                className="h-full bg-blue-600 transition-all duration-[3000ms] ease-linear shadow-[0_0_10px_#2563eb]" 
                 style={{ width: `${logoutProgress}%` }}
             />
         </div>

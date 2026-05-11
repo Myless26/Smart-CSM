@@ -81,7 +81,7 @@ export default function RealTimeTracking() {
                 <div className="max-w-4xl mx-auto px-4 text-center">
                     <h2 className="text-3xl font-black text-slate-900 mb-6">Why Monitor in Real-Time?</h2>
                     <p className="text-lg text-slate-500 mb-12">
-                        Traditional billing systems only tell you what you used at the end of the month. Smart CSM changes the game by giving you the data you need to save money and water right now.
+                        Smart CSM provides real-time awareness of your water network's health. By monitoring flow patterns, you can detect leaks early and contribute to city-wide water conservation efforts.
                     </p>
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-8">

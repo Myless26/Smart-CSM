@@ -6,3 +6,4 @@ numpy
 python-multipart
 aiohttp
 python-dotenv
+google-generativeai

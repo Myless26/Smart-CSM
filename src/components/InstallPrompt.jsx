@@ -69,10 +69,14 @@ export default function InstallPrompt() {
                         Install
                     </button>
                     <button
-                        onClick={() => setIsVisible(false)}
-                        className="p-2.5 hover:bg-white/10 rounded-xl text-slate-400 transition-colors"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            setIsVisible(false);
+                        }}
+                        className="p-4 -mr-2 hover:bg-white/10 rounded-2xl text-slate-400 hover:text-white transition-all cursor-pointer z-[210] relative"
+                        title="Dismiss"
                     >
-                        <X size={20} />
+                        <X size={24} />
                     </button>
                 </div>
             </div>

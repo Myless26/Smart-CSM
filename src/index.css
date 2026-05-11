@@ -764,7 +764,7 @@ html.theme-oled .header-container {
   display: flex;
   width: 100%;
   min-height: 100vh;
-  background: var(--mesh-gradient);
+  background: #fff; /* Light mode background */
   background-attachment: fixed;
   color: #1e293b;
   overflow-x: hidden;
